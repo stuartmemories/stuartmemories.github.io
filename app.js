@@ -35,7 +35,7 @@ function shelf() {
   const { puzzles, solves } = data;
   view.innerHTML = `<div class="head"><div><h1>Pick a picture and piece it together</h1><p class="lede">${puzzles.length ? 'Newest pictures first. Every finish counts toward the family board below.' : 'The shelf is empty. Add the first picture.'}</p></div><a class="btn go" href="#add">Add a picture</a></div><div class="shelf">${puzzles.map(p => {
     const l = solves.filter(s => s.puzzle === p.id), sets = l.map(s => s.set), top = sets.sort((a, b) => sets.filter(x => x === b).length - sets.filter(x => x === a).length)[0], b = best(l.filter(s => s.set === top && !s.rotate));
-    return `<article class="pz"><a href="#p-${esc(p.id)}"><img src="${esc(p.thumb)}" alt="" loading="lazy"><h3>${esc(p.title)}</h3></a>${p.note ? `<p>${esc(p.note)}</p>` : ''}<p>From ${esc(p.byName)}, ${day(p.at)}</p><p class="best">${b ? `Best at ${top} pieces: ${esc(b.byName)}, ${fmt(b.secs)}` : l.length ? 'Solved with turned pieces' : 'Nobody has solved it yet'}</p>${p.by === me.id || manager() ? `<button class="btn quiet" data-del="${esc(p.id)}">Remove</button>` : ''}</article>` }).join('')}</div>${board()}`;
+    return `<article class="pz"><a href="#p-${esc(p.id)}"><img src="${esc(p.thumb)}" alt="" loading="lazy"><h3>${esc(p.title)}</h3></a>${p.note ? `<p>${esc(p.note)}</p>` : ''}<p>From ${esc(p.byName)}, ${day(p.at)}</p><p class="best">${b ? `Best at ${top} pieces: ${esc(b.byName)}, ${fmt(b.secs)}` : l.length ? 'Solved with turned pieces' : 'Nobody has solved it yet'}</p>${p.by === me.id || manager() ? `<div class="acts"><a class="btn quiet" href="#edit-${esc(p.id)}">Edit</a><button class="btn quiet" data-del="${esc(p.id)}">Remove</button></div>` : ''}</article>` }).join('')}</div>${board()}`;
   for (const b of view.querySelectorAll('[data-del]')) twice(b, 'Tap again to remove for everyone', async () => { await store.remove(b.dataset.del); await refresh(); route() });
 }
 function board() {
@@ -91,6 +91,17 @@ function add() {
     busy($('save'), async () => { $('save').textContent = 'Adding…'; try { await store.add({ title, note: $('no').value.trim(), thumb: thumb(im), pieces, shape: 'jigsaw' }, await shrink(im)); await refresh(); location.hash = ''; toast('Added to the shelf') } finally { if ($('save')) $('save').textContent = 'Add to the shelf' } }) };
 }
 
+/* change a picture's title or note; its times stay with it */
+function edit(id) {
+  const p = data.puzzles.find(x => x.id === id);
+  if (!p || !(p.by === me.id || manager())) { location.hash = ''; return }
+  view.innerHTML = `<h1>Edit title and note</h1><p class="lede">The picture and everyone's times stay the same.</p><form id="f"><div class="pz"><img src="${esc(p.thumb)}" alt=""></div>
+  <label>Title<input type="text" id="ti" maxlength="80" required autocomplete="off"></label><label>A note, if you like<input type="text" id="no" maxlength="300" autocomplete="off"></label>
+  <p class="err" role="alert"></p><div class="seg"><button class="btn go" id="save">Save changes</button><a class="btn" href="#">Cancel</a></div></form>`;
+  $('ti').value = p.title; $('no').value = p.note || '';
+  $('f').onsubmit = e => { e.preventDefault(); busy($('save'), async () => { const title = $('ti').value.trim(); if (!title) throw { say: 'Give it a title.' }; await store.edit(id, { title, note: $('no').value.trim() }); await refresh(); location.hash = ''; toast('Changes saved') }) };
+}
+
 /* the family list: everyone sees names; managers also see emails and can add or remove people.
    roles: owner (cannot be removed, chooses managers), admin (a manager), member */
 const manager = () => me.role === 'owner' || me.role === 'admin';
@@ -135,7 +146,7 @@ function route() {
   if (h.startsWith('p-')) return play(h);
   opening++; if (!$('player').hidden) { Player.close(); $('player').hidden = true; $('site').hidden = false }
   $('nav').hidden = false; for (const a of $('nav').querySelectorAll('a')) if (a.dataset.s === (h === 'board' || h === 'people' ? h : 'puzzles')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); fresh(); $('navPeople').hidden = false; $('out').hidden = store.demo;
-  if (h === 'add') add(); else if (h === 'board') board2(); else if (h === 'people') people(); else shelf();
+  if (h === 'add') add(); else if (h.startsWith('edit-')) edit(h.slice(5)); else if (h === 'board') board2(); else if (h === 'people') people(); else shelf();
   scrollTo(0, 0);
 }
 addEventListener('hashchange', route);

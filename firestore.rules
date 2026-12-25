@@ -33,6 +33,9 @@ service cloud.firestore {
     match /puzzles/{id} {
       allow read: if member();
       allow create: if member() && valid() && request.resource.data.by == request.auth.uid;
+      // The person who added a picture, or a manager, can change its title and note. Nothing else.
+      allow update: if member() && (resource.data.by == request.auth.uid || admin())
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'note']) && valid();
       allow delete: if member() && (resource.data.by == request.auth.uid || admin());
       function valid() {
         let d = request.resource.data;

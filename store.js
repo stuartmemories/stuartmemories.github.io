@@ -19,6 +19,7 @@ window.makeStore = async function (cfg) {
       async load() { return { puzzles: puzzles.slice(), solves: solves.slice() } },
       async image(id) { return full[id] || D[id] },
       async add(p, blob) { const id = 'n' + Date.now(); full[id] = toUrl(blob); puzzles.unshift({ ...p, id, by: me.id, byName: me.name, at: Date.now() }); return id },
+      async edit(id, c) { puzzles = puzzles.map(p => p.id === id ? { ...p, ...c } : p) },
       async remove(id) { puzzles = puzzles.filter(p => p.id !== id) },
       async solve(s) { solves.unshift({ ...s, by: me.id, byName: me.name, at: Date.now() }) },
       watchPosts(cb) { tell = () => cb(posts.slice()); tell(); return () => { tell = () => {} } },
@@ -68,6 +69,7 @@ window.makeStore = async function (cfg) {
       b.set(ref('images', r.id), { by: me.id, jpg: F.Bytes.fromUint8Array(bytes) });
       b.set(r, { ...p, by: me.id, byName: me.name, at: Date.now() }); await b.commit(); return r.id;
     },
+    edit: (id, { title, note }) => F.updateDoc(ref('puzzles', id), { title, note }),
     async remove(id) { const b = F.writeBatch(db); b.delete(ref('images', id)); b.delete(ref('puzzles', id)); await b.commit() },
     solve: s => F.addDoc(col('solves'), { ...s, by: me.id, byName: me.name, at: Date.now() }),
     // live: new messages appear for everyone without reloading
