@@ -7,8 +7,8 @@ window.makeStore = async function (cfg) {
     const now = Date.now(), day = 864e5, me = { id: 'me', email: 'you@example.com', name: 'You', role: 'owner' };
     const P = (id, title, note, ago, pieces) => ({ id, title, note, by: me.id, byName: 'Sample', at: now - ago * day, thumb: D[id], pieces, shape: 'jigsaw' });
     let puzzles = [P('b', 'Christmas cookies', 'Straight off the rack', 1, 24), P('a', 'Morning on the water', '', 27, 48), P('d', 'Docks in October', 'The last boats still in', 60, 24), P('c', 'The island in fall', '', 70, 100)];
-    const S = (puzzle, byName, set, secs, ago) => ({ puzzle, by: byName, byName, secs, set, pieces: set, rotate: false, shape: 'jigsaw', at: now - ago * day });
-    let solves = [S('b', 'Player A', 24, 171, 0), S('b', 'Player B', 24, 204, 0), S('a', 'Player B', 48, 512, 4), S('a', 'Player A', 48, 476, 9), S('a', 'Player C', 48, 655, 12), S('d', 'Player C', 24, 238, 20)];
+    const S = (puzzle, byName, set, secs, ago, x) => ({ puzzle, by: byName, byName, secs, set, pieces: set, rotate: false, shape: 'jigsaw', help: 'hint', ...x, at: now - ago * day });
+    let solves = [S('b', 'Player A', 24, 171, 0), S('b', 'Player B', 24, 204, 0), S('a', 'Player B', 48, 512, 4), S('a', 'Player A', 48, 476, 9), S('a', 'Player C', 48, 655, 12), S('d', 'Player C', 24, 238, 20), S('d', 'Player A', 24, 611, 3, { rotate: true, help: 'none' }), S('a', 'Player B', 48, 730, 2, { help: 'lid' })];
     let posts = [
       { id: 's1', text: 'Who has old pictures from the dock? Post them and I will try every one.', by: 'a', byName: 'Player A', at: now - 2 * day, parent: '' },
       { id: 's2', text: 'I have a whole shoebox. Give me a week to scan them.', by: 'b', byName: 'Player B', at: now - 1.8 * day, parent: 's1' },

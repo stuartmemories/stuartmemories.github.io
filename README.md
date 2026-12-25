@@ -8,3 +8,5 @@ A private family site: photo puzzles and a message board. Free to host.
 - The owner is added by hand in Firebase: collection `members`, document id = their email in lower case, fields `name` and `role` = `owner`.
 
 Planned, one at a time: shared-property calendar, albums and stories, games link, family dates, house notes, recipes, "download everything" backup.
+
+When a script or stylesheet changes, raise the `?v=` number in `index.html` so everyone gets the new version right away.

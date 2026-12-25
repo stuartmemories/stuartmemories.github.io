@@ -64,10 +64,11 @@ service cloud.firestore {
     match /solves/{id} {
       allow read: if member();
       allow create: if member() && request.resource.data.by == request.auth.uid
-        && request.resource.data.keys().hasOnly(['puzzle', 'by', 'byName', 'secs', 'set', 'pieces', 'rotate', 'shape', 'at'])
+        && request.resource.data.keys().hasOnly(['puzzle', 'by', 'byName', 'secs', 'set', 'pieces', 'rotate', 'shape', 'help', 'at'])
         && short(request.resource.data.puzzle, 60) && short(request.resource.data.byName, 40)
         && request.resource.data.secs is int && request.resource.data.secs > 0
         && request.resource.data.set is int && request.resource.data.pieces is int
+        && request.resource.data.get('help', 'hint') in ['hint', 'lid', 'none']
         && request.resource.data.rotate is bool && request.resource.data.shape in ['jigsaw', 'rect', 'square']
         && request.resource.data.at is int;
       allow delete: if admin();

@@ -29,20 +29,46 @@ function denied(email) {
   $('other').onclick = () => store.signOut();
 }
 
+/* records: a time only competes with times made with exactly the same settings */
+const help = s => s.help || 'hint';
+const describe = s => `${s.pieces} pieces${s.shape === 'rect' ? ', rectangles' : s.shape === 'square' ? ', squares' : ''}, ${s.rotate ? 'hard' : 'easy'}, ${{ hint: 'with hint', lid: 'box lid', none: 'mystery' }[help(s)]}`;
+const key = s => [s.puzzle, s.set, s.rotate ? 1 : 0, s.shape, help(s)].join('|');
+const best = l => l.reduce((a, b) => !a || b.secs < a.secs || (b.secs === a.secs && b.at < a.at) ? b : a, null);
+function records() { const m = new Map(), on = new Set(data.puzzles.map(p => p.id)); for (const s of data.solves) if (on.has(s.puzzle)) { const k = key(s); m.set(k, best([m.get(k), s].filter(Boolean))) } return m }
+const dare = s => `#p-${esc(s.puzzle)}-${s.set}-${esc(s.shape)}-${s.rotate ? 1 : 0}-${esc(help(s))}`;
+const titleOf = id => (data.puzzles.find(p => p.id === id) || {}).title;
+
+/* home */
+function home() {
+  const p = data.puzzles[0], rec = records(), l = p ? [...rec.values()].filter(s => s.puzzle === p.id) : [], top = best(l), latest = data.solves.filter(s => titleOf(s.puzzle)).slice(0, 5);
+  view.innerHTML = `<h1 class="back">We're back at the lake</h1><p class="lede">Stuart Memories is open again, ${esc(me.name)}. New pictures, old stories, and a clock on every puzzle.</p>
+  ${p ? `<section class="lead"><a href="#p-${esc(p.id)}"><img src="${esc(p.thumb)}" alt=""></a><div><p class="tagline">Newest puzzle</p><h2>${esc(p.title)}</h2><p>From ${esc(p.byName)}, ${day(p.at)}</p><p class="big">${top ? `${esc(top.byName)} has the time to beat: <b>${fmt(top.secs)}</b><br><small>${describe(top)}</small>` : 'Nobody has solved it yet. Set the first time.'}</p><div class="seg"><a class="btn go" href="${top ? dare(top) : '#p-' + esc(p.id)}">${top ? 'Beat it' : 'Play it first'}</a><a class="btn" href="#puzzles">All puzzles</a></div></div></section>` : '<p><a class="btn go" href="#add">Add the first picture</a></p>'}
+  <div class="cols"><section><h2>Latest solves</h2>${latest.length ? `<ul class="feed">${latest.map(s => `<li><div><b>${esc(s.byName)}</b> solved ${esc(titleOf(s.puzzle))} in <b>${fmt(s.secs)}</b>${rec.get(key(s)) === s ? ' <mark>Record</mark>' : ''}<small>${describe(s)}, ${when(s.at)}</small></div><a class="btn" href="${dare(s)}">Beat it</a></li>`).join('')}</ul><p><a href="#records">See all the records</a></p>` : '<p class="wait">No times yet. Somebody has to go first.</p>'}</section>
+  <section><h2>Latest messages</h2><div id="news"></div><p><a href="#board">Open the message board</a></p></section></div>`;
+  news();
+}
+function news() { const n = $('news'); if (!n) return; const l = posts.slice().sort((a, b) => b.at - a.at).slice(0, 3); n.innerHTML = l.length ? `<ul class="feed">${l.map(p => `<li><div><b>${esc(p.byName)}</b> <span class="clip">${esc(p.text)}</span><small>${when(p.at)}</small></div></li>`).join('')}</ul>` : '<p class="wait">No messages yet. Say hello.</p>' }
+
+/* the records page */
+function recordsPage() {
+  const rec = [...records().values()], per = data.puzzles.map(p => [p, rec.filter(s => s.puzzle === p.id).sort((a, b) => b.set - a.set || b.rotate - a.rotate || a.secs - b.secs)]).filter(x => x[1].length);
+  view.innerHTML = `<h1>Records</h1><p class="lede">A record only counts against times with the same settings: pieces, shape, easy or hard, and picture help. If you turn on more help partway, the easier setting counts.</p>${board(rec)}${per.map(([p, l]) => `<section class="rec"><img src="${esc(p.thumb)}" alt=""><div><h2>${esc(p.title)}</h2><ul class="feed">${l.map(s => `<li><div><b>${fmt(s.secs)}</b> ${esc(s.byName)}<small>${describe(s)}, ${day(s.at)}</small></div><a class="btn" href="${dare(s)}">Beat it</a></li>`).join('')}</ul></div></section>`).join('') || '<p class="wait">No times yet. Solve a puzzle and the first record is yours.</p>'}`;
+}
+
 /* the shelf */
-const best = l => l.reduce((a, b) => !a || b.secs < a.secs ? b : a, null);
 function shelf() {
-  const { puzzles, solves } = data;
-  view.innerHTML = `<div class="head"><div><h1>Pick a picture and piece it together</h1><p class="lede">${puzzles.length ? 'Newest pictures first. Every finish counts toward the family board below.' : 'The shelf is empty. Add the first picture.'}</p></div><a class="btn go" href="#add">Add a picture</a></div><div class="shelf">${puzzles.map(p => {
-    const l = solves.filter(s => s.puzzle === p.id), sets = l.map(s => s.set), top = sets.sort((a, b) => sets.filter(x => x === b).length - sets.filter(x => x === a).length)[0], b = best(l.filter(s => s.set === top && !s.rotate));
-    return `<article class="pz"><a href="#p-${esc(p.id)}"><img src="${esc(p.thumb)}" alt="" loading="lazy"><h3>${esc(p.title)}</h3></a>${p.note ? `<p>${esc(p.note)}</p>` : ''}<p>From ${esc(p.byName)}, ${day(p.at)}</p><p class="best">${b ? `Best at ${top} pieces: ${esc(b.byName)}, ${fmt(b.secs)}` : l.length ? 'Solved with turned pieces' : 'Nobody has solved it yet'}</p>${p.by === me.id || manager() ? `<div class="acts"><a class="btn quiet" href="#edit-${esc(p.id)}">Edit</a><button class="btn quiet" data-del="${esc(p.id)}">Remove</button></div>` : ''}</article>` }).join('')}</div>${board()}`;
+  const { puzzles, solves } = data, rec = records();
+  view.innerHTML = `<div class="head"><div><h1>Pick a picture and piece it together</h1><p class="lede">${puzzles.length ? 'Newest pictures first. Every finish is timed and goes up against the family.' : 'The shelf is empty. Add the first picture.'}</p></div><a class="btn go" href="#add">Add a picture</a></div><div class="shelf">${puzzles.map(p => {
+    const l = solves.filter(s => s.puzzle === p.id), b = best([...rec.values()].filter(s => s.puzzle === p.id));
+    return `<article class="pz"><a href="#p-${esc(p.id)}"><img src="${esc(p.thumb)}" alt="" loading="lazy"><h3>${esc(p.title)}</h3></a>${p.note ? `<p>${esc(p.note)}</p>` : ''}<p>From ${esc(p.byName)}, ${day(p.at)}</p><p class="best">${b ? `Time to beat: ${esc(b.byName)}, ${fmt(b.secs)}<br><small>${describe(b)}${l.length > 1 ? `. Solved ${l.length} times` : ''}</small>` : 'Nobody has solved it yet'}</p>${p.by === me.id || manager() ? `<div class="acts"><a class="btn quiet" href="#edit-${esc(p.id)}">Edit</a><button class="btn quiet" data-del="${esc(p.id)}">Remove</button></div>` : ''}</article>` }).join('')}</div>`;
   for (const b of view.querySelectorAll('[data-del]')) twice(b, 'Tap again to remove for everyone', async () => { await store.remove(b.dataset.del); await refresh(); route() });
 }
-function board() {
-  const m = new Map();
-  for (const s of data.solves) { const k = s.by, r = m.get(k) || { name: s.byName, n: 0, pieces: 0 }; r.n++; r.pieces += s.pieces; m.set(k, r) }
-  const rows = [...m.values()].sort((a, b) => b.pieces - a.pieces);
-  return rows.length ? `<section class="board"><h2>Family board</h2><table><tr><th>Player</th><th class="n">Puzzles solved</th><th class="n">Pieces placed</th></tr>${rows.map(r => `<tr><td>${esc(r.name)}</td><td class="n">${r.n}</td><td class="n">${r.pieces.toLocaleString()}</td></tr>`).join('')}</table></section>` : '';
+function board(rec) {
+  const m = new Map(), row = x => { if (!m.has(x.by)) m.set(x.by, { name: x.byName, n: 0, pieces: 0, rec: 0 }); return m.get(x.by) };
+  for (const x of data.solves) { const r = row(x); r.n++; r.pieces += x.pieces }
+  for (const x of rec) row(x).rec++;
+  const rows = [...m.values()].sort((a, b) => b.rec - a.rec || b.pieces - a.pieces);
+  return rows.length ? `<section class="board"><h2>Family standings</h2><table><tr><th>Player</th><th class="n">Records</th><th class="n">Solved</th><th class="n">Pieces</th></tr>${rows.map(r => `<tr><td>${esc(r.name)}</td><td class="n">${r.rec}</td><td class="n">${r.n}</td><td class="n">${r.pieces.toLocaleString()}</td></tr>`).join('')}</table></section>` : '';
 }
 
 /* message board: messages with one level of replies */
@@ -80,7 +106,7 @@ function add() {
   <div class="pick" id="pick"><span id="ph">Tap to choose a photo</span><input type="file" id="file" accept="image/*" aria-label="Choose a photo"></div>
   <label>Title<input type="text" id="ti" maxlength="80" required autocomplete="off"></label><label>A note, if you like<input type="text" id="no" maxlength="300" autocomplete="off"></label>
   <div><span class="lab">Suggested pieces</span><div class="seg" id="pc">${[12, 24, 48, 100, 200].map(n => `<button type="button" class="btn" aria-pressed="${n === 48}">${n}</button>`).join('')}</div></div>
-  <p class="err" role="alert"></p><div class="seg"><button class="btn go" id="save">Add to the shelf</button><a class="btn" href="#">Cancel</a></div></form>`;
+  <p class="err" role="alert"></p><div class="seg"><button class="btn go" id="save">Add to the shelf</button><a class="btn" href="#puzzles">Cancel</a></div></form>`;
   const err = view.querySelector('.err');
   const take = f => { if (!f) return; err.textContent = ''; const u = URL.createObjectURL(f), i = new Image(); i.alt = 'Your picture';
     i.onload = () => { im = i; $('ph').replaceChildren(i) }; i.onerror = () => { im = null; URL.revokeObjectURL(u); err.textContent = 'This browser cannot open that picture. Try a JPG or PNG.' }; i.src = u };
@@ -88,18 +114,18 @@ function add() {
   $('pc').onclick = e => { const b = e.target.closest('button'); if (b) { pieces = +b.textContent; for (const x of $('pc').children) x.setAttribute('aria-pressed', String(x === b)) } };
   $('f').onsubmit = e => { e.preventDefault(); if (!im) { err.textContent = 'Choose a photo first.'; return }
     const title = $('ti').value.trim(); if (!title) { err.textContent = 'Give it a title.'; return }
-    busy($('save'), async () => { $('save').textContent = 'Adding…'; try { await store.add({ title, note: $('no').value.trim(), thumb: thumb(im), pieces, shape: 'jigsaw' }, await shrink(im)); await refresh(); location.hash = ''; toast('Added to the shelf') } finally { if ($('save')) $('save').textContent = 'Add to the shelf' } }) };
+    busy($('save'), async () => { $('save').textContent = 'Adding…'; try { await store.add({ title, note: $('no').value.trim(), thumb: thumb(im), pieces, shape: 'jigsaw' }, await shrink(im)); await refresh(); location.hash = 'puzzles'; toast('Added to the shelf') } finally { if ($('save')) $('save').textContent = 'Add to the shelf' } }) };
 }
 
 /* change a picture's title or note; its times stay with it */
 function edit(id) {
   const p = data.puzzles.find(x => x.id === id);
-  if (!p || !(p.by === me.id || manager())) { location.hash = ''; return }
+  if (!p || !(p.by === me.id || manager())) { location.hash = 'puzzles'; return }
   view.innerHTML = `<h1>Edit title and note</h1><p class="lede">The picture and everyone's times stay the same.</p><form id="f"><div class="pz"><img src="${esc(p.thumb)}" alt=""></div>
   <label>Title<input type="text" id="ti" maxlength="80" required autocomplete="off"></label><label>A note, if you like<input type="text" id="no" maxlength="300" autocomplete="off"></label>
-  <p class="err" role="alert"></p><div class="seg"><button class="btn go" id="save">Save changes</button><a class="btn" href="#">Cancel</a></div></form>`;
+  <p class="err" role="alert"></p><div class="seg"><button class="btn go" id="save">Save changes</button><a class="btn" href="#puzzles">Cancel</a></div></form>`;
   $('ti').value = p.title; $('no').value = p.note || '';
-  $('f').onsubmit = e => { e.preventDefault(); busy($('save'), async () => { const title = $('ti').value.trim(); if (!title) throw { say: 'Give it a title.' }; await store.edit(id, { title, note: $('no').value.trim() }); await refresh(); location.hash = ''; toast('Changes saved') }) };
+  $('f').onsubmit = e => { e.preventDefault(); busy($('save'), async () => { const title = $('ti').value.trim(); if (!title) throw { say: 'Give it a title.' }; await store.edit(id, { title, note: $('no').value.trim() }); await refresh(); location.hash = 'puzzles'; toast('Changes saved') }) };
 }
 
 /* the family list: everyone sees names; managers also see emails and can add or remove people.
@@ -121,23 +147,26 @@ async function people() {
 
 /* puzzle links look like #p-<id>, or #p-<id>-<pieces>-<shape>-<turned> for a challenge */
 async function share(p, o) {
-  const url = location.href.split('#')[0] + `#p-${p.id}-${o.n}-${o.s}-${o.r ? 1 : 0}`;
+  const url = location.href.split('#')[0] + `#p-${p.id}-${o.n}-${o.s}-${o.r ? 1 : 0}-${o.h}`;
   if (store.demo) return toast('On the real site this sends: ' + o.text);
   if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ title: 'Stuart Memories', text: o.text, url }); return } catch (e) { if (e && e.name === 'AbortError') return } }
   try { await navigator.clipboard.writeText(o.text + ' ' + url); toast('Copied. Paste it into a message.') } catch (e) { toast(url) }
 }
 let opening = 0;
 async function play(h) {
-  const [, id, n, s, r] = h.split('-'), p = data.puzzles.find(x => x.id === id), my = ++opening;
-  if (!p) { location.hash = ''; toast('That puzzle is no longer on the shelf.'); return }
+  const [, id, n, s, r, help_] = h.split('-'), p = data.puzzles.find(x => x.id === id), my = ++opening;
+  if (!p) { location.hash = 'puzzles'; toast('That puzzle is no longer on the shelf.'); return }
   toast('Opening the picture…'); let url;
-  try { url = await store.image(id) } catch (e) { if (my === opening) { toast(why(e)); location.hash = '' } return }
+  try { url = await store.image(id) } catch (e) { if (my === opening) { toast(why(e)); location.hash = 'puzzles' } return }
   if (my !== opening || location.hash.slice(1) !== h) return;
   $('toast').hidden = true; $('site').hidden = true; $('player').hidden = false;
   Player.open(p, url, {
-    dare: n ? { n, s, r: r === '1' } : null, exit: () => { location.hash = '' }, share: o => share(p, o),
-    times: (set, rot) => { const m = new Map(); for (const x of data.solves) if (x.puzzle === id && x.set === set && !!x.rotate === rot && !(m.has(x.by) && m.get(x.by).secs <= x.secs)) m.set(x.by, { name: x.byName, secs: x.secs }); return [...m.values()].sort((a, b) => a.secs - b.secs).slice(0, 5) },
-    solved: async o => { const row = { puzzle: id, ...o }; try { await store.solve(row) } catch (e) { console.error(e); toast('Your time could not be saved. Check your connection.'); return } data.solves.unshift({ ...row, by: me.id, byName: me.name, at: Date.now() }) }
+    dare: n ? { n, s, r: r === '1', h: help_ } : null, describe, exit: () => { location.hash = 'puzzles' }, share: o => share(p, o),
+    times: o => { const k = key({ ...o, puzzle: id }), m = new Map(); for (const x of data.solves) if (key(x) === k && !(m.has(x.by) && m.get(x.by).secs <= x.secs)) m.set(x.by, { name: x.byName, secs: x.secs }); return [...m.values()].sort((a, b) => a.secs - b.secs).slice(0, 5) },
+    solved: o => { const row = { puzzle: id, ...o, by: me.id, byName: me.name, at: Date.now() }, old = records().get(key(row));
+      data.solves.unshift(row);
+      store.solve({ puzzle: id, ...o }).catch(e => { console.error(e); data.solves = data.solves.filter(x => x !== row); toast('Your time could not be saved. Check your connection.') });
+      return !old ? 'First time with these settings, so the record is yours!' : row.secs < old.secs ? `New family record! The old one was ${fmt(old.secs)}, by ${old.byName}.` : `The time to beat is ${fmt(old.secs)}, by ${old.byName}.` }
   });
 }
 async function refresh() { data = await store.load() }
@@ -145,8 +174,8 @@ function route() {
   if (!me) return; const h = location.hash.slice(1);
   if (h.startsWith('p-')) return play(h);
   opening++; if (!$('player').hidden) { Player.close(); $('player').hidden = true; $('site').hidden = false }
-  $('nav').hidden = false; for (const a of $('nav').querySelectorAll('a')) if (a.dataset.s === (h === 'board' || h === 'people' ? h : 'puzzles')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); fresh(); $('navPeople').hidden = false; $('out').hidden = store.demo;
-  if (h === 'add') add(); else if (h.startsWith('edit-')) edit(h.slice(5)); else if (h === 'board') board2(); else if (h === 'people') people(); else shelf();
+  $('nav').hidden = false; for (const a of $('nav').querySelectorAll('a')) if (a.dataset.s === (['board', 'people', 'records'].includes(h) ? h : h ? 'puzzles' : 'home')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); fresh(); $('navPeople').hidden = false; $('out').hidden = store.demo;
+  if (h === 'add') add(); else if (h.startsWith('edit-')) edit(h.slice(5)); else if (h === 'board') board2(); else if (h === 'records') recordsPage(); else if (!h) home(); else if (h === 'people') people(); else shelf();
   scrollTo(0, 0);
 }
 addEventListener('hashchange', route);
@@ -162,7 +191,7 @@ $('out').onclick = () => store.signOut();
   try { store = await makeStore(window.STUART_CONFIG) } catch (e) { console.error(e); view.innerHTML = '<h1>The site could not load</h1><p class="lede">Check your connection and reload the page.</p>'; return }
   $('demo').hidden = !store.demo; $('bDlPhoto').hidden = $('bDlKeep').hidden = store.demo;
   store.start(async s => {
-    if (s.state === 'in') { me = s.me; try { await refresh(); if (stopPosts) stopPosts(); route(); stopPosts = store.watchPosts(l => { posts = l; drawPosts(); fresh() }, e => { console.error(e); if ($('posts')) $('posts').textContent = 'The messages could not load. Reload the page.' }) } catch (e) { console.error(e); view.innerHTML = '<h1>The shelf could not load</h1><p class="lede">Check your connection and reload the page.</p>' } return }
+    if (s.state === 'in') { me = s.me; try { await refresh(); if (stopPosts) stopPosts(); route(); stopPosts = store.watchPosts(l => { posts = l; drawPosts(); news(); fresh() }, e => { console.error(e); if ($('posts')) $('posts').textContent = 'The messages could not load. Reload the page.' }) } catch (e) { console.error(e); view.innerHTML = '<h1>The shelf could not load</h1><p class="lede">Check your connection and reload the page.</p>' } return }
     if (stopPosts) { stopPosts(); stopPosts = null } posts = []; draft = repDraft = openRep = ''; me = null; $('nav').hidden = true; Player.close(); $('player').hidden = true; $('site').hidden = false;
     if (s.state === 'out') signIn(s.error); else if (s.state === 'confirm') confirmEmail(s); else if (s.state === 'denied') denied(s.email); else view.innerHTML = '<h1>Could not sign you in</h1><p class="lede">Check your connection and reload the page.</p>';
   });

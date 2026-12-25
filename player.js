@@ -2,18 +2,21 @@
 {
 document.getElementById('player').innerHTML=`
 <header><button class="btn" id="bBack">Back to shelf</button><div id="stats" hidden></div>
-<div class="tools" id="tools" hidden><button class="btn" id="bHint" aria-pressed="true">Hint</button><button class="btn" id="bScatter">Scatter</button><button class="btn" id="bFit">Fit</button><button class="btn" id="bNew">Settings</button></div></header>
+<div class="tools" id="tools" hidden><button class="btn" id="bHint" aria-pressed="true">Hint</button><button class="btn" id="bLid" aria-pressed="false">Box lid</button><button class="btn" id="bScatter">Scatter</button><button class="btn" id="bFit">Fit</button><button class="btn" id="bNew">Settings</button></div></header>
 <main><canvas id="board" aria-label="Puzzle board"></canvas>
 <div class="overlay" id="setup"><div class="card"><h2 id="setupTitle" style="padding:0"></h2><p id="setupText"></p><div id="preview"></div><p id="err" class="err" role="alert"></p>
 <div class="lbl">Pieces <output id="oGrid"></output></div><div class="seg" id="count"></div>
 <div class="lbl">Piece shape</div><div class="seg" id="shape"><button class="btn" data-v="jigsaw">Jigsaw</button><button class="btn" data-v="rect">Rectangles</button><button class="btn" data-v="square">Squares</button></div>
-<div class="lbl">Turned pieces</div><div class="seg" id="rotate"><button class="btn" data-v="off">Off</button><button class="btn" data-v="on">On (harder)</button></div>
+<div class="lbl">Difficulty</div><div class="seg" id="rotate"><button class="btn" data-v="off">Easy: pieces upright</button><button class="btn" data-v="on">Hard: pieces turned</button></div>
 <p id="rotNote" style="margin:8px 0 0" hidden>Tap a piece to turn it, or press R on a keyboard.</p>
+<div class="lbl">Picture help</div><div class="seg" id="help"><button class="btn" data-v="hint">Hint on the board</button><button class="btn" data-v="lid">Box lid</button><button class="btn" data-v="none">Mystery</button></div>
+<p id="helpNote" style="margin:8px 0 0"></p>
 <div class="lbl" id="timesLbl"></div><ul id="times"></ul>
 <div class="row"><button class="btn" id="bCancel" hidden>Back to puzzle</button><button class="btn go" id="bStart">Start puzzle</button></div></div></div>
 <div class="overlay win" id="win" hidden><div class="card"><button class="btn x" id="bWinX" aria-label="Close">&times;</button><h2>Puzzle solved!</h2><p id="winTxt"></p>
 <div class="row"><button class="btn go" id="bBrag">Challenge the family</button><button class="btn" id="bBack2">Back to shelf</button></div>
 <div class="row"><button class="btn" id="bAgain">Play again</button><button class="btn" id="bDlPhoto">Save photo</button><button class="btn" id="bDlKeep">Save keepsake</button></div></div></div>
+<button id="lid" hidden aria-label="The finished picture. Tap to resize, drag to move."></button>
 <div class="mini tip" id="tip" hidden role="status"></div>
 <div class="mini" id="winMini" hidden role="status"><span id="miniTxt"></span><button class="btn" id="bMiniShare">Challenge</button><button class="btn" id="bMiniDl">More</button><button class="btn" id="bAgain2">Play again</button><button class="btn" id="bMore">Shelf</button></div></main>
 `;
@@ -22,7 +25,7 @@ const cv=$('board'),ctx=cv.getContext('2d'),hctx=document.createElement('canvas'
 const COUNTS=[12,24,48,100,150,200,300];
 const TAB=[[0,0],[.30,0],[.45,.05],[.40,.10],[.30,.20],[.40,.26],[.50,.26],[.60,.26],[.70,.20],[.60,.10],[.55,.05],[.70,0],[1,0]];
 const D=[[-1,0],[1,0],[0,-1],[0,1]];
-const st={count:'24',shape:'jigsaw',rotate:'off',mode:'move',start:0,end:0};
+const st={count:'24',shape:'jigsaw',rotate:'off',help:'hint',mode:'move',start:0,end:0};
 let src=null,game=null,view={s:1,x:0,y:0},dirty=true,dpr=1,hint=true,drag=null,pan=null,pinch=null,lastSec=-1,cur=null;
 const fmt=s=>{s=Math.max(0,s);return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')};
 const fmtT=s=>(+s).toFixed(1)+'s';
@@ -30,14 +33,14 @@ const fmtT=s=>(+s).toFixed(1)+'s';
 function mark(el,v){for(const b of el.children)b.setAttribute('aria-pressed',String(b.dataset.v==v))}
 function seg(el,key,fn){el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st[key]=b.dataset.v;mark(el,st[key]);fn()})}
 $('count').innerHTML=COUNTS.map(n=>`<button class="btn" data-v="${n}">${n}</button>`).join('');
-seg($('count'),'count',info);seg($('shape'),'shape',info);seg($('rotate'),'rotate',info);
+seg($('count'),'count',info);seg($('shape'),'shape',info);seg($('rotate'),'rotate',info);seg($('help'),'help',info);
 
 function grid(){const a=src.w/src.h,n=+st.count;
   if(st.rotate==='on'){let best=null; /* near-square cells, so a piece's outline never gives away which way is up */
     for(let rows=2;rows<=40;rows++)for(let cols=2;cols<=40;cols++){const e=Math.abs(Math.log(cols*rows/n))+1.5*Math.abs(Math.log(a*rows/cols));if(!best||e<best.e)best={e,cols,rows}}
     return{cols:best.cols,rows:best.rows}}
   const rows=Math.max(2,Math.round(Math.sqrt(n/a)));return{cols:Math.max(2,Math.round(n/rows)),rows}}
-function info(){const rot=st.rotate==='on';if(rot&&st.shape==='rect')st.shape='square';mark($('rotate'),st.rotate);$('rotNote').hidden=!rot;$('shape').querySelector('[data-v=rect]').hidden=rot;mark($('count'),st.count);mark($('shape'),st.shape);times();if(!src)return;const g=grid();$('oGrid').textContent=`${g.cols} × ${g.rows} = ${g.cols*g.rows}`}
+function info(){const rot=st.rotate==='on';if(rot&&st.shape==='rect')st.shape='square';mark($('rotate'),st.rotate);mark($('help'),st.help);$('helpNote').textContent={hint:'A faint copy of the picture shows where pieces go.',lid:'A small copy of the picture sits beside the puzzle, like the lid of the box.',none:'No picture at all once you start.'}[st.help];$('rotNote').hidden=!rot;$('shape').querySelector('[data-v=rect]').hidden=rot;mark($('count'),st.count);mark($('shape'),st.shape);times();if(!src)return;const g=grid();$('oGrid').textContent=`${g.cols} × ${g.rows} = ${g.cols*g.rows}`}
 function showPreview(){if(src)$('preview').replaceChildren(src.el)}
 
 function loadURL(url,name){
@@ -47,17 +50,31 @@ function loadURL(url,name){
   im.src=url}
 
 let hooks={};
-function times(){const l=hooks.times?hooks.times(+st.count,st.rotate==='on'):[],o=$('times');
-  $('timesLbl').textContent=`Fastest at ${st.count}${st.rotate==='on'?' turned':''} pieces`;
+function times(){const l=hooks.times?hooks.times({set:+st.count,rotate:st.rotate==='on',shape:st.shape,help:st.help}):[],o=$('times');
+  $('timesLbl').textContent='Times to beat with these settings';
   o.replaceChildren(...(l.length?l:[{name:'Nobody yet. Be the first!',secs:0}]).map(t=>{const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('span');a.textContent=t.name;b.textContent=t.secs?fmt(t.secs):'';li.append(a,b);return li}))}
 function openPuzzle(p,url,h){
   hooks=h;cur=p;src=null;game=null;dirty=true;$('stats').hidden=$('tools').hidden=true;hideWin();
   $('setupTitle').textContent=p.title;$('setupText').textContent=['From '+p.byName,p.note].filter(Boolean).join(' · ');
   const d=h.dare||{};st.count=String(COUNTS.includes(+d.n)?+d.n:COUNTS.includes(+p.pieces)?+p.pieces:24);
-  st.shape=['jigsaw','rect','square'].includes(d.s)?d.s:p.shape||'jigsaw';st.rotate=d.r?'on':'off';
+  st.shape=['jigsaw','rect','square'].includes(d.s)?d.s:p.shape||'jigsaw';st.rotate=d.r?'on':'off';st.help=['hint','lid','none'].includes(d.h)?d.h:'hint';
   $('preview').replaceChildren();$('bStart').disabled=true;info();openSetup();loadURL(url,p.title)}
-function challenge(){const g=game;if(!g||!g.done)return;clearTimeout(winT);const n=g.pieces.length+(g.rotate?' turned':'')+' pieces';
-  hooks.share({text:`I solved "${g.title}" in ${fmt((g.t1-g.t0)/1000)} (${n}). Can you beat me?`,n:g.setN,s:g.setS,r:g.rotate})}
+function challenge(){const g=game;if(!g||!g.done)return;clearTimeout(winT);const n=hooks.describe({pieces:g.pieces.length,rotate:g.rotate,shape:g.setS,help:g.help});
+  hooks.share({text:`I solved "${g.title}" in ${fmt((g.t1-g.t0)/1000)} (${n}). Can you beat me?`,n:g.setN,s:g.setS,r:g.rotate,h:g.help})}
+/* picture help: the easiest help used at any point is what counts for the time */
+const EASE={hint:0,lid:1,none:2};
+function useHelp(h){const g=game;if(!g||g.done||EASE[h]>=EASE[g.help])return;g.help=h;if(g.t0)tip(h==='hint'?'This solve now counts as using the hint':'This solve now counts as using the box lid')}
+function showHint(on){hint=on;$('bHint').setAttribute('aria-pressed',String(on));if(on)useHelp('hint');dirty=true}
+function showLid(on){const l=$('lid');l.hidden=!on;$('bLid').setAttribute('aria-pressed',String(on));if(on)useHelp('lid')}
+{const l=$('lid');let d=null;
+  l.addEventListener('pointerdown',e=>{l.setPointerCapture(e.pointerId);d={x:e.clientX,y:e.clientY,l:l.offsetLeft,t:l.offsetTop,moved:false}});
+  l.addEventListener('pointermove',e=>{if(!d)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;if(!d.moved&&Math.hypot(dx,dy)<8)return;d.moved=true;const m=l.parentElement;
+    l.style.left=Math.max(0,Math.min(m.clientWidth-l.offsetWidth,d.l+dx))+'px';l.style.top=Math.max(0,Math.min(m.clientHeight-l.offsetHeight,d.t+dy))+'px';l.style.bottom='auto'});
+  l.addEventListener('pointercancel',()=>{d=null});
+  l.addEventListener('pointerup',()=>{if(d&&!d.moved)big();d=null});
+  l.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();big()}});
+  function big(){l.classList.toggle('big');const m=l.parentElement;if(l.style.left){l.style.left=Math.max(0,Math.min(m.clientWidth-l.offsetWidth,l.offsetLeft))+'px';l.style.top=Math.max(0,Math.min(m.clientHeight-l.offsetHeight,l.offsetTop))+'px'}}}
+
 
 function edge(ax,ay,bx,by,straight,S){
   if(straight)return[[ax,ay],[ax,ay],[bx,by],[bx,by]];
@@ -93,11 +110,13 @@ function startGame(){
   for(let i=0;i<14&&slotsFor(tw,th).length<cols*rows*.9;i++){tw*=1.07;th*=1.07}
   const ox=(tw-PW)/2,oy=(th-PH)/2,pieces=[],slots=slotsFor(tw,th);
   for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const p={r,c,path:piecePath(r,c),hx:ox+c*cw,hy:oy+r*ch,x:0,y:0,locked:false};p.g={pieces:[p],locked:false,rot:rotate?Math.floor(Math.random()*4):0};pieces.push(p)}
-  game={setN:st.count,setS:st.shape,rotate,wrongTips:0,v,start:st.start,end:st.end,cols,rows,cw,ch,S,pad,k,fc,paint,PW,PH,ox,oy,tw,th,pieces,slots,order:pieces.slice(),locked:new Path2D(),lockedN:0,t0:0,t1:0,done:false,flashes:[],noAdd:false,title:cur&&cur.title||'',srcEl:v||s.el,crop,sw:s.w,sh:s.h,print:'',place:cur&&cur.place||'',pid:cur&&cur.id||'my-puzzle',brand:false};
+  game={help:st.help,setN:st.count,setS:st.shape,rotate,wrongTips:0,v,start:st.start,end:st.end,cols,rows,cw,ch,S,pad,k,fc,paint,PW,PH,ox,oy,tw,th,pieces,slots,order:pieces.slice(),locked:new Path2D(),lockedN:0,t0:0,t1:0,done:false,flashes:[],noAdd:false,title:cur&&cur.title||'',srcEl:v||s.el,crop,sw:s.w,sh:s.h,print:'',place:cur&&cur.place||'',pid:cur&&cur.id||'my-puzzle',brand:false};
   if(!v||v.readyState>=2)paint();
   scatter();fit();
   $('setup').hidden=true;hideWin();$('tools').hidden=false;$('stats').hidden=false;
   lastSec=-1;stats();dirty=true;
+  {const im=new Image();im.alt='';im.draggable=false;im.src=src.el.src;$('lid').replaceChildren(im);$('lid').classList.remove('big');$('lid').removeAttribute('style')}
+  showHint(st.help==='hint');showLid(st.help==='lid');
   if(rotate)tip(matchMedia('(pointer:coarse)').matches?'Tap a piece to turn it':'Click a piece to turn it, or press R');else hideTip();
 }
 
@@ -197,8 +216,8 @@ function lock(g){const G=game;g.locked=true;
   for(const p of g.pieces){p.x=p.hx;p.y=p.hy;p.locked=true;
     if(!G.noAdd)try{G.locked.addPath(p.path,new DOMMatrix([1,0,0,1,p.c*G.cw,p.r*G.ch]))}catch(e){G.noAdd=true}}
   G.lockedN+=g.pieces.length;G.order=G.order.filter(o=>!o.locked);flash(g.pieces);stats();
-  if(G.lockedN===G.pieces.length){hideTip();G.done=true;G.t1=performance.now();if(!G.t0)G.t0=G.t1;stats();hooks.solved&&hooks.solved({secs:Math.max(1,Math.round((G.t1-G.t0)/1000)),set:+G.setN,pieces:G.pieces.length,rotate:G.rotate,shape:G.setS});
-    $('winTxt').textContent=`${G.pieces.length} pieces in ${fmt((G.t1-G.t0)/1000)}${G.rotate?', with rotating pieces ↻':''}.`+(G.v?' The clip keeps playing, so enjoy the view.':'');
+  if(G.lockedN===G.pieces.length){hideTip();G.done=true;G.t1=performance.now();if(!G.t0)G.t0=G.t1;stats();$('lid').hidden=true;const word=hooks.solved({secs:Math.max(1,Math.round((G.t1-G.t0)/1000)),set:+G.setN,pieces:G.pieces.length,rotate:G.rotate,shape:G.setS,help:G.help});
+    $('winTxt').textContent=`${fmt((G.t1-G.t0)/1000)} with ${hooks.describe({pieces:G.pieces.length,rotate:G.rotate,shape:G.setS,help:G.help})}. ${word}`;
     showWin()}}
 
 const ptrs=new Map();let hover=null;
@@ -228,7 +247,7 @@ cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 cv.addEventListener('wheel',e=>{if(!game)return;e.preventDefault();const q=pos(e),w=toW(q),s=clampS(view.s*Math.exp(-e.deltaY*.0015));
   view={s,x:q.x-w.x*s,y:q.y-w.y*s};dirty=true},{passive:false});
 
-function openSetup(){hideWin();$('setup').hidden=false;$('bCancel').hidden=!game;showPreview()}
+function openSetup(){hideWin();$('preview').hidden=!!(game&&!game.done&&game.help==='none');$('setup').hidden=false;$('bCancel').hidden=!game;showPreview()}
 let winT=0;
 function zoomBoard(){const b=cv.getBoundingClientRect(),g=game;if(!g)return;const s=Math.min(b.width/(g.PW*1.06),b.height/(g.PH*1.06));view={s,x:b.width/2-(g.ox+g.PW/2)*s,y:b.height/2-(g.oy+g.PH/2)*s};dirty=true}
 function showWin(){zoomBoard();clearTimeout(winT);$('winMini').hidden=true;$('win').hidden=false;winT=setTimeout(miniWin,5000)}
@@ -256,7 +275,7 @@ async function keepsakeCanvas(){
   const rw=x.measureText('Stuart Memories').width;x.fillStyle='#b9d2cc';x.font=`600 ${band*.14}px Park, sans-serif`;
   const rw2=rw,avail=W-rw2-pad*3;
   x.textAlign='left';x.fillStyle='#f2f8f6';const title=g.title||'My puzzle';let fs=band*.3;do{x.font=`600 ${fs}px Park, sans-serif`;fs-=2}while(x.measureText(title).width>avail&&fs>10);x.fillText(title,pad,H+band*.47);
-  const line=[g.place,'Solved in '+fmt(t),g.pieces.length+(g.rotate?' rotating':'')+' pieces',date].filter(Boolean).join('  ·  ');fs=band*.17;do{x.font=`600 ${fs}px Park, sans-serif`;fs-=1}while(x.measureText(line).width>avail&&fs>8);x.fillStyle='#b9d2cc';x.fillText(line,pad,H+band*.75);
+  const line=[g.place,'Solved in '+fmt(t),hooks.describe({pieces:g.pieces.length,rotate:g.rotate,shape:g.setS,help:g.help}),date].filter(Boolean).join('  ·  ');fs=band*.17;do{x.font=`600 ${fs}px Park, sans-serif`;fs-=1}while(x.measureText(line).width>avail&&fs>8);x.fillStyle='#b9d2cc';x.fillText(line,pad,H+band*.75);
   return c}
 function saveCanvas(c,name){return new Promise(ok=>c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);ok()},'image/jpeg',.93))}
 async function dl(btn,make,suffix){if(!game||!game.done)return;clearTimeout(winT);const t=btn.textContent;btn.textContent='Preparing…';btn.disabled=true;
@@ -268,7 +287,7 @@ for(const id of['bBack','bBack2','bMore'])$(id).onclick=()=>hooks.exit();
 $('bCancel').onclick=()=>{$('setup').hidden=true;if(game&&game.done)miniWin()};
 $('bNew').onclick=openSetup;
 $('bAgain').onclick=()=>startGame(false);
-$('bHint').onclick=e=>{hint=!hint;e.currentTarget.setAttribute('aria-pressed',String(hint));dirty=true};
+$('bHint').onclick=()=>{if(game&&!game.done)showHint(!hint)};$('bLid').onclick=()=>{if(game&&!game.done)showLid($('lid').hidden)};
 $('bScatter').onclick=scatter;$('bFit').onclick=()=>game&&fit();
 function tick(){requestAnimationFrame(tick);if($('player').hidden)return;
   const now=performance.now();
@@ -283,6 +302,6 @@ function tick(){requestAnimationFrame(tick);if($('player').hidden)return;
   if(dirty){dirty=false;draw()}}
 
 resize();requestAnimationFrame(tick);
-window.Player={open:openPuzzle,close(){hideWin();hideTip();game=src=cur=null;dirty=true},busy:()=>!!(game&&game.t0&&!game.done)};
+window.Player={open:openPuzzle,close(){$('lid').hidden=true;hideWin();hideTip();game=src=cur=null;dirty=true},busy:()=>!!(game&&game.t0&&!game.done)};
 if(window.STUART_TESTING)window.PZ={game:()=>game,drop};
 }
