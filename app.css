@@ -122,3 +122,6 @@ select,input[type=number]{font:400 17px Park,sans-serif;color:var(--ink);backgro
 .how{margin:0 0 14px;padding-left:20px;display:grid;gap:6px}#arcade .card h3{font-size:19px;margin:14px 0 4px}#arcade .word{font-size:20px;color:#ffe27a;font-weight:600}.bad{color:#ffb4a3!important}
 @media(max-width:600px){#aName{font-size:15px}}
 .board .cols{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+/* install */
+.steps{margin:0 0 28px;padding-left:24px;display:grid;gap:10px;max-width:38em}.how2{max-width:640px;border-top:1px solid var(--line);padding:4px 0}.how2 summary{font-weight:600;padding:12px 0;cursor:pointer}.how2 form{margin:14px 0 18px}
+.note{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 24px;margin-top:44px;border-top:1px solid var(--line);padding-top:20px}.note p{margin:0}.note .quiet{padding:0 12px}

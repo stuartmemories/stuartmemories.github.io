@@ -79,6 +79,8 @@ window.makeStore = async function (cfg) {
     signOut: () => U.signOut(auth),
     google: () => { const p = new U.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); return U.signInWithPopup(auth, p) },
     async emailLink(email) { email = email.trim().toLowerCase(); await U.sendSignInLinkToEmail(auth, email, { url: location.origin + location.pathname, handleCodeInApp: true }); mem.set(email) },
+    // for the home screen app, where the emailed link would open in the browser instead
+    async pasteLink(email, link) { link = link.trim(); if (!U.isSignInWithEmailLink(auth, link)) throw { say: 'That is not the whole sign-in link. Copy it from the email again.' }; await U.signInWithEmailLink(auth, email.trim().toLowerCase(), link); mem.set('') },
     async load() {
       const [p, s] = await Promise.all([F.getDocs(F.query(col('puzzles'), F.orderBy('at', 'desc'), F.limit(300))), F.getDocs(F.query(col('solves'), F.orderBy('at', 'desc'), F.limit(1000)))]);
       return { puzzles: rows(p), solves: rows(s) };

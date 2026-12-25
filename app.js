@@ -18,7 +18,8 @@ function signIn(msg) {
   <label>Email<input type="email" id="em" autocomplete="email" required></label><button class="btn" id="sendLink">Email me a sign-in link</button><p class="err" role="alert"></p></form>`;
   view.querySelector('.err').textContent = msg || '';
   $('g').onclick = e => busy(e.currentTarget, () => store.google());
-  $('f').onsubmit = e => { e.preventDefault(); busy($('sendLink'), async () => { const a = $('em').value; await store.emailLink(a); view.innerHTML = `<h1>Check your email</h1><p class="lede">We sent a sign-in link to ${esc(a)}. Open it on this device. If it is not there in a few minutes, look in the spam folder.</p>` }) };
+  $('f').onsubmit = e => { e.preventDefault(); busy($('sendLink'), async () => { const a = $('em').value; await store.emailLink(a); view.innerHTML = `<h1>Check your email</h1><p class="lede">We sent a sign-in link to ${esc(a)}. Open it on this device. If it is not there in a few minutes, look in the spam folder.</p><details class="how2"${Install.inside() ? ' open' : ''}><summary>Using the Stuart Memories icon, or reading email on another device?</summary><p>Do not tap the link in the email. Press and hold it (or right-click), copy the link, and paste it here.</p><form id="lf"><label>Sign-in link<input type="text" id="ln" autocomplete="off" autocapitalize="off" spellcheck="false" required></label><button class="btn go" id="lk">Sign in with this link</button><p class="err" role="alert"></p></form></details>`;
+    $('lf').onsubmit = x => { x.preventDefault(); busy($('lk'), async () => { try { await store.pasteLink(a, $('ln').value) } catch (y) { throw y.code === 'auth/invalid-action-code' ? { say: 'That link has expired or was already used. Reload the page to get a new one.' } : y } }) } }) };
 }
 function confirmEmail(s) {
   view.innerHTML = `<h1>One more step</h1><p class="lede">Type the email address that this link was sent to.</p><form id="f"><label>Email<input type="email" id="em" autocomplete="email" required></label><button class="btn go" id="ok">Finish signing in</button><p class="err" role="alert"></p></form>`;
@@ -45,8 +46,8 @@ function home() {
   ${p ? `<section class="lead"><a href="#p-${esc(p.id)}"><img src="${esc(p.thumb)}" alt=""></a><div><p class="tagline">${p.clip ? 'Newest puzzle, and it moves' : 'Newest puzzle'}</p><h2>${esc(p.title)}</h2><p>From ${esc(p.byName)}, ${day(p.at)}</p><p class="big">${top ? `${esc(top.byName)} has the time to beat: <b>${fmt(top.secs)}</b><br><small>${describe(top)}</small>` : 'Nobody has solved it yet. Set the first time.'}</p><div class="seg"><a class="btn go" href="${top ? dare(top) : '#p-' + esc(p.id)}">${top ? 'Beat it' : 'Play it first'}</a><a class="btn" href="#puzzles">All puzzles</a></div></div></section>` : '<p><a class="btn go" href="#add">Add the first picture</a></p>'}
   <div class="cards">${Dates.card(datesKit)}${Games.card(gamesKit)}${inOwners() ? Lake.card(lakeKit) : ''}</div>
   <div class="cols"><section><h2>Latest solves</h2>${latest.length ? `<ul class="feed">${latest.map(s => `<li><div><b>${esc(s.byName)}</b> solved ${esc(titleOf(s.puzzle))} in <b>${fmt(s.secs)}</b>${rec.get(key(s)) === s ? ' <mark>Record</mark>' : ''}<small>${describe(s)}, ${when(s.at)}</small></div><a class="btn" href="${dare(s)}">Beat it</a></li>`).join('')}</ul><p><a href="#records">See all the records</a></p>` : '<p class="wait">No times yet. Somebody has to go first.</p>'}</section>
-  <section><h2>Latest messages</h2><div id="news"></div><p><a href="#board">Open the message board</a></p></section></div>`;
-  news(); Dates.wire(datesKit);
+  <section><h2>Latest messages</h2><div id="news"></div><p><a href="#board">Open the message board</a></p></section></div>${Install.note()}`;
+  news(); Dates.wire(datesKit); Install.wire(instKit);
 }
 function news() { const n = $('news'); if (!n) return; const top = lastPin(posts), l = [top, ...posts.filter(p => p !== top).sort((a, b) => b.at - a.at)].filter(Boolean).slice(0, 3); n.innerHTML = l.length ? `<ul class="feed">${l.map(p => `<li><div><b>${esc(p.byName)}</b> <span class="clip">${esc(p.text)}</span><small>${p.pinned ? 'Pinned, ' : ''}${when(p.at)}</small></div></li>`).join('')}</ul>` : '<p class="wait">No messages yet. Say hello.</p>' }
 const lastPin = l => l.filter(p => p.pinned).sort((a, b) => b.pinned - a.pinned)[0]; /* the newest pin */
@@ -193,6 +194,8 @@ const lakeKit = { $, view, esc, toast, twice, busy, get me() { return me }, get 
 const datesKit = { $, view, esc, toast, twice, busy, get me() { return me }, get store() { return store }, get dates() { return dates }, manager: () => manager(), reload: loadDates, wish: t => { draft = t; location.hash = 'board' } };
 async function loadDates() { try { dates = await store.dates() } catch (e) { console.error(e); dates = [] } }
 async function loadStays() { stays = []; if (inOwners()) try { stays = await store.stays() } catch (e) { console.error(e); if (e.code !== 'permission-denied') throw e } }
+const instKit = { $, view, toast };
+Install.onchange(done => { if (done) toast('Installed. Look for the lake and pines icon.'); if (me && location.hash === '#install') Install.page(instKit) });
 const gamesKit = { $, view, esc, toast, when: t => when(t), get me() { return me }, get store() { return store }, get scores() { return scores }, reload: loadScores, brag: t => { draft = t; location.hash = 'board' } };
 /* high scores; says whether anything changed. A hiccup here never blocks the rest of the site. */
 async function loadScores() { try { const l = await store.scores(Games.periods()), sum = x => x.map(s => s.id + s.score + '/' + s.plays).sort().join(), ch = sum(l) !== sum(scores); scores = l; return ch } catch (e) { console.error(e); return false } }
@@ -203,8 +206,8 @@ function route() {
   Games.close();
   if (h.startsWith('p-')) return play(h);
   opening++; if (!$('player').hidden) { Player.close(); $('player').hidden = true; $('site').hidden = false }
-  $('nav').hidden = false; for (const a of $('nav').querySelectorAll('a')) if (a.dataset.s === (['board', 'people', 'records', 'lake', 'birthdays', 'games'].includes(h) ? h : h ? 'puzzles' : 'home')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); fresh(); $('navLake').hidden = !inOwners(); menu(false); $('more').classList.toggle('here', ['people', 'lake', 'birthdays'].includes(h)); $('out').hidden = store.demo;
-  if (h === 'add') add(); else if (h.startsWith('edit-')) edit(h.slice(5)); else if (h === 'board') board2(); else if (h === 'records') recordsPage(); else if (h === 'games') Games.page(gamesKit); else if (h === 'birthdays') Dates.page(datesKit); else if (h === 'lake') { if (inOwners()) Lake.page(lakeKit); else { location.hash = ''; return } } else if (!h) home(); else if (h === 'people') people(); else shelf();
+  $('nav').hidden = false; for (const a of $('nav').querySelectorAll('a')) if (a.dataset.s === (['board', 'people', 'records', 'lake', 'birthdays', 'games', 'install'].includes(h) ? h : h ? 'puzzles' : 'home')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); fresh(); $('navLake').hidden = !inOwners(); menu(false); $('more').classList.toggle('here', ['people', 'lake', 'birthdays', 'install'].includes(h)); $('navInst').hidden = Install.inside(); $('out').hidden = store.demo;
+  if (h === 'add') add(); else if (h.startsWith('edit-')) edit(h.slice(5)); else if (h === 'board') board2(); else if (h === 'records') recordsPage(); else if (h === 'games') Games.page(gamesKit); else if (h === 'install') Install.page(instKit); else if (h === 'birthdays') Dates.page(datesKit); else if (h === 'lake') { if (inOwners()) Lake.page(lakeKit); else { location.hash = ''; return } } else if (!h) home(); else if (h === 'people') people(); else shelf();
   scrollTo(0, 0);
 }
 function menu(on) { $('menu').hidden = !on; $('more').setAttribute('aria-expanded', String(on)) }
