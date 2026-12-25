@@ -206,7 +206,7 @@ function route() {
   Games.close();
   if (h.startsWith('p-')) return play(h);
   opening++; if (!$('player').hidden) { Player.close(); $('player').hidden = true; $('site').hidden = false }
-  $('nav').hidden = false; for (const a of $('nav').querySelectorAll('a')) if (a.dataset.s === (['board', 'people', 'records', 'lake', 'birthdays', 'games', 'install'].includes(h) ? h : h ? 'puzzles' : 'home')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); fresh(); $('navLake').hidden = !inOwners(); menu(false); $('more').classList.toggle('here', ['people', 'lake', 'birthdays', 'install'].includes(h)); $('navInst').hidden = Install.inside(); $('out').hidden = store.demo;
+  $('nav').hidden = false; for (const a of $('nav').querySelectorAll('a')) if (a.dataset.s === (['board', 'people', 'records', 'lake', 'birthdays', 'games', 'install'].includes(h) ? h : h ? 'puzzles' : 'home')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); fresh(); $('navLake').hidden = !inOwners(); menu(false); $('more').classList.toggle('here', ['people', 'lake', 'birthdays', 'install'].includes(h)); $('navInst').hidden = Install.inside(); $('navInst').textContent = Install.label; $('out').hidden = store.demo;
   if (h === 'add') add(); else if (h.startsWith('edit-')) edit(h.slice(5)); else if (h === 'board') board2(); else if (h === 'records') recordsPage(); else if (h === 'games') Games.page(gamesKit); else if (h === 'install') Install.page(instKit); else if (h === 'birthdays') Dates.page(datesKit); else if (h === 'lake') { if (inOwners()) Lake.page(lakeKit); else { location.hash = ''; return } } else if (!h) home(); else if (h === 'people') people(); else shelf();
   scrollTo(0, 0);
 }
