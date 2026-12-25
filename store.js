@@ -1,0 +1,84 @@
+// Where the pictures and times live. Two versions with the same functions:
+// demo (sample pictures, kept only until the page closes) and Firebase (the real family site).
+window.makeStore = async function (cfg) {
+  const toUrl = b => URL.createObjectURL(b);
+  if (!cfg) {
+    const D = window.DEMO_IMAGES || { a: 'demo/a.jpg', b: 'demo/b.jpg', c: 'demo/c.jpg', d: 'demo/d.jpg' };
+    const now = Date.now(), day = 864e5, me = { id: 'me', email: 'you@example.com', name: 'You', role: 'owner' };
+    const P = (id, title, note, ago, pieces) => ({ id, title, note, by: me.id, byName: 'Sample', at: now - ago * day, thumb: D[id], pieces, shape: 'jigsaw' });
+    let puzzles = [P('b', 'Christmas cookies', 'Straight off the rack', 1, 24), P('a', 'Morning on the water', '', 27, 48), P('d', 'Docks in October', 'The last boats still in', 60, 24), P('c', 'The island in fall', '', 70, 100)];
+    const S = (puzzle, byName, set, secs, ago) => ({ puzzle, by: byName, byName, secs, set, pieces: set, rotate: false, shape: 'jigsaw', at: now - ago * day });
+    let solves = [S('b', 'Player A', 24, 171, 0), S('b', 'Player B', 24, 204, 0), S('a', 'Player B', 48, 512, 4), S('a', 'Player A', 48, 476, 9), S('a', 'Player C', 48, 655, 12), S('d', 'Player C', 24, 238, 20)];
+    let posts = [
+      { id: 's1', text: 'Who has old pictures from the dock? Post them and I will try every one.', by: 'a', byName: 'Player A', at: now - 2 * day, parent: '' },
+      { id: 's2', text: 'I have a whole shoebox. Give me a week to scan them.', by: 'b', byName: 'Player B', at: now - 1.8 * day, parent: 's1' },
+      { id: 's3', text: 'The cookies puzzle made me hungry.', by: 'c', byName: 'Player C', at: now - .2 * day, parent: '' }], tell = () => {};
+    const members = [{ ...me }, { email: 'player.a@example.com', name: 'Player A', role: 'member' }], full = {};
+    return {
+      demo: true, start(cb) { cb({ state: 'in', me }) }, async signOut() {}, async google() {}, async emailLink() {},
+      async load() { return { puzzles: puzzles.slice(), solves: solves.slice() } },
+      async image(id) { return full[id] || D[id] },
+      async add(p, blob) { const id = 'n' + Date.now(); full[id] = toUrl(blob); puzzles.unshift({ ...p, id, by: me.id, byName: me.name, at: Date.now() }); return id },
+      async remove(id) { puzzles = puzzles.filter(p => p.id !== id) },
+      async solve(s) { solves.unshift({ ...s, by: me.id, byName: me.name, at: Date.now() }) },
+      watchPosts(cb) { tell = () => cb(posts.slice()); tell(); return () => { tell = () => {} } },
+      async post(text, parent) { posts.push({ id: 'm' + Date.now(), text, parent, by: me.id, byName: me.name, at: Date.now() }); tell() },
+      async removePost(id) { posts = posts.filter(p => p.id !== id && p.parent !== id); tell() },
+      async members() { return members.slice() },
+      async roster() { return members.map(({ name, role }) => ({ name, role })) },
+      async saveMember(m) { const i = members.findIndex(x => x.email === m.email); if (i < 0) members.push(m); else members[i] = m },
+      async removeMember(e) { members.splice(members.findIndex(x => x.email === e), 1) }
+    };
+  }
+  const V = 'https://www.gstatic.com/firebasejs/12.4.0/', [A, U, F] = await Promise.all(['app', 'auth', 'firestore'].map(n => import(window.STUART_SDK ? window.STUART_SDK(n) : V + `firebase-${n}.js`)));
+  const app = A.initializeApp(cfg), auth = U.getAuth(app), db = F.getFirestore(app);
+  if (window.STUART_TEST) window.STUART_TEST({ U, F, auth, db });
+  let me = null;
+  const col = n => F.collection(db, n), ref = (n, id) => F.doc(db, n, id), rows = s => s.docs.map(d => ({ ...d.data(), id: d.id }));
+  const KEY = 'stuart-email', mem = { get() { try { return localStorage.getItem(KEY) } catch (e) { return null } }, set(v) { try { v ? localStorage.setItem(KEY, v) : localStorage.removeItem(KEY) } catch (e) {} } };
+  return {
+    demo: false,
+    async start(cb) {
+      if (U.isSignInWithEmailLink(auth, location.href)) {
+        const link = location.href, finish = async email => { await U.signInWithEmailLink(auth, email, link); mem.set(''); history.replaceState(null, '', location.pathname) };
+        const known = mem.get();
+        if (known) { try { await finish(known) } catch (e) { history.replaceState(null, '', location.pathname); this.note = 'That sign-in link has expired or was already used. Ask for a new one below.' } }
+        else return cb({ state: 'confirm', async confirm(email) { await finish(email.trim().toLowerCase()); this.go() }, go: () => this.watch(cb) });
+      }
+      this.watch(cb);
+    },
+    watch(cb) {
+      U.onAuthStateChanged(auth, async u => {
+        if (!u) { me = null; const error = this.note; this.note = ''; return cb({ state: 'out', error }) }
+        const email = (u.email || '').toLowerCase();
+        try { const d = await F.getDoc(ref('members', email)); if (!d.exists()) return cb({ state: 'denied', email }); me = { ...d.data(), id: u.uid, email }; cb({ state: 'in', me }) }
+        catch (e) { cb(e.code === 'permission-denied' ? { state: 'denied', email } : { state: 'error' }) }
+      });
+    },
+    signOut: () => U.signOut(auth),
+    google: () => { const p = new U.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); return U.signInWithPopup(auth, p) },
+    async emailLink(email) { email = email.trim().toLowerCase(); await U.sendSignInLinkToEmail(auth, email, { url: location.origin + location.pathname, handleCodeInApp: true }); mem.set(email) },
+    async load() {
+      const [p, s] = await Promise.all([F.getDocs(F.query(col('puzzles'), F.orderBy('at', 'desc'), F.limit(300))), F.getDocs(F.query(col('solves'), F.orderBy('at', 'desc'), F.limit(1000)))]);
+      return { puzzles: rows(p), solves: rows(s) };
+    },
+    async image(id) { const d = await F.getDoc(ref('images', id)); if (!d.exists()) throw Error('missing'); return toUrl(new Blob([d.data().jpg.toUint8Array()], { type: 'image/jpeg' })) },
+    async add(p, blob) {
+      const r = F.doc(col('puzzles')), b = F.writeBatch(db), bytes = new Uint8Array(await blob.arrayBuffer());
+      b.set(ref('images', r.id), { by: me.id, jpg: F.Bytes.fromUint8Array(bytes) });
+      b.set(r, { ...p, by: me.id, byName: me.name, at: Date.now() }); await b.commit(); return r.id;
+    },
+    async remove(id) { const b = F.writeBatch(db); b.delete(ref('images', id)); b.delete(ref('puzzles', id)); await b.commit() },
+    solve: s => F.addDoc(col('solves'), { ...s, by: me.id, byName: me.name, at: Date.now() }),
+    // live: new messages appear for everyone without reloading
+    watchPosts: (cb, err) => F.onSnapshot(F.query(col('posts'), F.orderBy('at', 'desc'), F.limit(500)), s => cb(rows(s)), err),
+    post: (text, parent) => F.addDoc(col('posts'), { text, parent, by: me.id, byName: me.name, at: Date.now() }),
+    removePost: id => F.deleteDoc(ref('posts', id)),
+    async members() { return (await F.getDocs(col('members'))).docs.map(d => ({ email: d.id, ...d.data() })) },
+    // names only, for everyone; the managers' page rewrites it from the real list each time it opens
+    async roster() { const d = await F.getDoc(ref('site', 'roster')); return d.exists() ? d.data().people : [] },
+    saveRoster: l => F.setDoc(ref('site', 'roster'), { people: l.map(({ name, role }) => ({ name, role })) }),
+    saveMember: m => F.setDoc(ref('members', m.email), { name: m.name, role: m.role }),
+    removeMember: e => F.deleteDoc(ref('members', e))
+  };
+};

@@ -1,0 +1,73 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    // The family list. Document id = the person's email in lower case.
+    // Add the first person (role "owner") by hand in the Firebase console.
+    function email() { return request.auth.token.email.lower(); }
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function member() { return signedIn() && exists(/databases/$(db)/documents/members/$(email())); }
+    function role() { return get(/databases/$(db)/documents/members/$(email())).data.role; }
+    function owner() { return member() && role() == 'owner'; }
+    function admin() { return member() && role() in ['owner', 'admin']; }
+    function short(v, n) { return v is string && v.size() <= n; }
+
+    match /members/{id} {
+      // Everyone can check their own entry. Only managers see the whole list, with emails.
+      allow get: if admin() || (signedIn() && id == email());
+      allow list: if admin();
+      // Managers add and remove members. Only the owner makes or removes managers.
+      // Nobody can create, change or remove an owner from the site itself.
+      allow create: if admin() && id == id.lower()
+        && request.resource.data.keys().hasOnly(['name', 'role'])
+        && short(request.resource.data.name, 40)
+        && (request.resource.data.role == 'member' || (request.resource.data.role == 'admin' && owner()));
+      allow delete: if admin() && id != email()
+        && (resource.data.role == 'member' || (resource.data.role == 'admin' && owner()));
+    }
+    // The names-only copy of the family list that everyone can see.
+    match /site/roster {
+      allow get: if member();
+      allow create, update: if admin() && request.resource.data.keys().hasOnly(['people'])
+        && request.resource.data.people is list && request.resource.data.people.size() < 500;
+    }
+    match /puzzles/{id} {
+      allow read: if member();
+      allow create: if member() && valid() && request.resource.data.by == request.auth.uid;
+      allow delete: if member() && (resource.data.by == request.auth.uid || admin());
+      function valid() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['title', 'note', 'by', 'byName', 'at', 'thumb', 'pieces', 'shape'])
+          && short(d.title, 80) && d.title.size() > 0 && short(d.note, 300) && short(d.byName, 40)
+          && short(d.thumb, 120000) && d.thumb.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]*')
+          && d.at is int && d.pieces is int && d.shape in ['jigsaw', 'rect', 'square'];
+      }
+    }
+    // The full pictures, kept apart so the front page loads fast.
+    match /images/{id} {
+      allow get: if member();
+      allow create: if member() && request.resource.data.keys().hasOnly(['by', 'jpg'])
+        && request.resource.data.by == request.auth.uid && request.resource.data.jpg is bytes;
+      allow delete: if member() && (resource.data.by == request.auth.uid || admin());
+    }
+    match /posts/{id} {
+      allow read: if member();
+      allow create: if member() && request.resource.data.by == request.auth.uid
+        && request.resource.data.keys().hasOnly(['text', 'parent', 'by', 'byName', 'at'])
+        && short(request.resource.data.text, 2000) && request.resource.data.text.size() > 0
+        && short(request.resource.data.parent, 60) && short(request.resource.data.byName, 40)
+        && request.resource.data.at is int;
+      allow delete: if member() && (resource.data.by == request.auth.uid || admin());
+    }
+    match /solves/{id} {
+      allow read: if member();
+      allow create: if member() && request.resource.data.by == request.auth.uid
+        && request.resource.data.keys().hasOnly(['puzzle', 'by', 'byName', 'secs', 'set', 'pieces', 'rotate', 'shape', 'at'])
+        && short(request.resource.data.puzzle, 60) && short(request.resource.data.byName, 40)
+        && request.resource.data.secs is int && request.resource.data.secs > 0
+        && request.resource.data.set is int && request.resource.data.pieces is int
+        && request.resource.data.rotate is bool && request.resource.data.shape in ['jigsaw', 'rect', 'square']
+        && request.resource.data.at is int;
+      allow delete: if admin();
+    }
+  }
+}

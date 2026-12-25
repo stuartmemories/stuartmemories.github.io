@@ -1,0 +1,10 @@
+# Stuart Memories
+A private family site: photo puzzles and a message board. Free to host.
+
+- The site's files live here and are public. **Never put family photos, names or email addresses in this repository.**
+- Pictures, messages, times and the family list live in Firebase, behind `firestore.rules`. Only people on the family list can read them, and only managers can see email addresses or change the list. Everyone can see the names.
+- `config.js` connects the site to Firebase. While it is `null`, the site runs as a tryout with sample pictures.
+- After changing `firestore.rules`, paste it into Firebase > Firestore > Rules > Publish.
+- The owner is added by hand in Firebase: collection `members`, document id = their email in lower case, fields `name` and `role` = `owner`.
+
+Planned, one at a time: shared-property calendar, albums and stories, games link, family dates, house notes, recipes, "download everything" backup.

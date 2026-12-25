@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stuart Memories</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#123f3a">
+<link rel="stylesheet" href="app.css">
+</head><body>
+<div id="site">
+  <header class="top"><div class="wrap">
+    <a class="sign" href="#">Stuart Memories</a>
+    <nav id="nav" hidden aria-label="Sections"><a href="#" data-s="puzzles">Puzzles</a><a href="#board" data-s="board">Messages <b id="fresh" hidden></b></a><a href="#people" data-s="people" id="navPeople" hidden>Family list</a><button id="out">Sign out</button></nav>
+  </div>
+  <svg class="lake" viewBox="0 0 1200 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path id="trees" fill="#0b2b28"/><path id="refl" fill="#0b2b28" opacity=".35"/></svg>
+  </header>
+  <p class="demo" id="demo" hidden>This is a tryout with sample pictures and players. Anything you add disappears when you close the page.</p>
+  <main class="wrap" id="view"><p class="wait">Opening the family shelf…</p></main>
+</div>
+<div id="player" hidden></div>
+<div id="toast" role="status" hidden></div>
+<script src="config.js"></script>
+<script src="store.js"></script>
+<script src="player.js"></script>
+<script src="app.js"></script>
+</body></html>
