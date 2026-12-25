@@ -16,6 +16,8 @@ window.makeStore = async function (cfg) {
     let groups = [];
     const iso = n => { const d = new Date(now + n * day); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-') };
     const St = (id, who, a, b, kind, note) => ({ id, who, from: iso(a), to: iso(b), kind, note, by: id, byName: who, at: now });
+    const Dt = (id, name, n, year, kind) => { const d = new Date(now + n * day); return { id, name, month: d.getMonth() + 1, day: d.getDate(), year, kind, by: id, byName: 'Sample', at: now } };
+    let dates = [Dt('e1', 'Player A', 0, 1961, 'birthday'), Dt('e2', 'Player C', 9, 0, 'birthday'), Dt('e3', 'Player B and Pat', 22, 2001, 'anniversary'), Dt('e4', 'Player B', 160, 1984, 'birthday'), Dt('e5', 'Sam', -3, 2015, 'birthday')];
     let stays = [St('k1', 'Player A', -1, 2, 'stay', 'Ice fishing'), St('k2', 'Player B and kids', 1, 5, 'stay', ''), St('k3', 'Everyone', 14, 16, 'work', 'Dock repairs and firewood')];
     const members = [{ ...me }, { email: 'player.a@example.com', name: 'Player A', role: 'member' }], full = {};
     return {
@@ -30,6 +32,9 @@ window.makeStore = async function (cfg) {
       async post(text, parent) { posts.push({ id: 'm' + Date.now(), text, parent, by: me.id, byName: me.name, at: Date.now() }); tell() },
       async removePost(id) { posts = posts.filter(p => p.id !== id && p.parent !== id); tell() },
       async members() { return members.slice() },
+      async dates() { return dates.slice() },
+      async saveDate(id, x) { if (id) dates = dates.map(s => s.id === id ? { ...s, ...x } : s); else dates.push({ ...x, id: 'd' + Date.now(), by: me.id, byName: me.name, at: Date.now() }) },
+      async removeDate(id) { dates = dates.filter(s => s.id !== id) },
       async stays() { return stays.slice() },
       async saveStay(id, x) { if (id) stays = stays.map(s => s.id === id ? { ...s, ...x } : s); else stays.push({ ...x, id: 's' + Date.now(), by: me.id, byName: me.name, at: Date.now() }) },
       async removeStay(id) { stays = stays.filter(s => s.id !== id) },
@@ -86,6 +91,9 @@ window.makeStore = async function (cfg) {
     post: (text, parent) => F.addDoc(col('posts'), { text, parent, by: me.id, byName: me.name, at: Date.now() }),
     removePost: id => F.deleteDoc(ref('posts', id)),
     async members() { return (await F.getDocs(col('members'))).docs.map(d => ({ email: d.id, ...d.data() })) },
+    async dates() { return rows(await F.getDocs(F.query(col('dates'), F.limit(500)))) },
+    saveDate: (id, x) => id ? F.updateDoc(ref('dates', id), x) : F.addDoc(col('dates'), { ...x, by: me.id, byName: me.name, at: Date.now() }),
+    removeDate: id => F.deleteDoc(ref('dates', id)),
     // the lake place schedule: the database only answers people in the Owners group
     async stays() { return rows(await F.getDocs(F.query(col('stays'), F.orderBy('from', 'desc'), F.limit(500)))) },
     saveStay: (id, x) => id ? F.updateDoc(ref('stays', id), x) : F.addDoc(col('stays'), { ...x, by: me.id, byName: me.name, at: Date.now() }),

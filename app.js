@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id), view = $('view');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 const day = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-let store, me = null, stays = [], data = { puzzles: [], solves: [] }, toastT = 0;
+let store, me = null, stays = [], dates = [], data = { puzzles: [], solves: [] }, toastT = 0;
 function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { $('toast').hidden = true }, 5000) }
 const why = e => ({ 'auth/popup-closed-by-user': 'The sign-in window was closed before finishing.', 'auth/popup-blocked': 'Your browser blocked the sign-in window. Allow pop-ups for this site and try again.', 'auth/invalid-email': 'That email address does not look right.', 'auth/quota-exceeded': 'Too many email links went out today. Use Google, or try again tomorrow.', 'auth/too-many-requests': 'Too many tries. Wait a few minutes and try again.', 'permission-denied': 'You do not have permission to do that.' }[e && e.code] || 'That did not work. Check your connection and try again.');
 async function busy(btn, fn) { const e = view.querySelector('.err'); if (e) e.textContent = ''; btn.disabled = true; try { await fn() } catch (x) { console.error(x); if (e) e.textContent = x.say || why(x); else toast(x.say || why(x)) } btn.disabled = false }
@@ -43,10 +43,10 @@ function home() {
   const p = data.puzzles[0], rec = records(), l = p ? [...rec.values()].filter(s => s.puzzle === p.id) : [], top = best(l), latest = data.solves.filter(s => titleOf(s.puzzle)).slice(0, 5);
   view.innerHTML = `<h1 class="back">Stuart Memories is back!</h1><p class="lede">Open for business - and FUN</p>
   ${p ? `<section class="lead"><a href="#p-${esc(p.id)}"><img src="${esc(p.thumb)}" alt=""></a><div><p class="tagline">Newest puzzle</p><h2>${esc(p.title)}</h2><p>From ${esc(p.byName)}, ${day(p.at)}</p><p class="big">${top ? `${esc(top.byName)} has the time to beat: <b>${fmt(top.secs)}</b><br><small>${describe(top)}</small>` : 'Nobody has solved it yet. Set the first time.'}</p><div class="seg"><a class="btn go" href="${top ? dare(top) : '#p-' + esc(p.id)}">${top ? 'Beat it' : 'Play it first'}</a><a class="btn" href="#puzzles">All puzzles</a></div></div></section>` : '<p><a class="btn go" href="#add">Add the first picture</a></p>'}
-  ${inOwners() ? Lake.card(lakeKit) : ''}
+  <div class="cards">${Dates.card(datesKit)}${inOwners() ? Lake.card(lakeKit) : ''}</div>
   <div class="cols"><section><h2>Latest solves</h2>${latest.length ? `<ul class="feed">${latest.map(s => `<li><div><b>${esc(s.byName)}</b> solved ${esc(titleOf(s.puzzle))} in <b>${fmt(s.secs)}</b>${rec.get(key(s)) === s ? ' <mark>Record</mark>' : ''}<small>${describe(s)}, ${when(s.at)}</small></div><a class="btn" href="${dare(s)}">Beat it</a></li>`).join('')}</ul><p><a href="#records">See all the records</a></p>` : '<p class="wait">No times yet. Somebody has to go first.</p>'}</section>
   <section><h2>Latest messages</h2><div id="news"></div><p><a href="#board">Open the message board</a></p></section></div>`;
-  news();
+  news(); Dates.wire(datesKit);
 }
 function news() { const n = $('news'); if (!n) return; const l = posts.slice().sort((a, b) => b.at - a.at).slice(0, 3); n.innerHTML = l.length ? `<ul class="feed">${l.map(p => `<li><div><b>${esc(p.byName)}</b> <span class="clip">${esc(p.text)}</span><small>${when(p.at)}</small></div></li>`).join('')}</ul>` : '<p class="wait">No messages yet. Say hello.</p>' }
 
@@ -184,14 +184,16 @@ async function play(h) {
 }
 const inOwners = () => me.role === 'owner' || (me.groups || []).includes('owners');
 const lakeKit = { $, view, esc, toast, twice, busy, get me() { return me }, get store() { return store }, get stays() { return stays }, reload: loadStays };
+const datesKit = { $, view, esc, toast, twice, busy, get me() { return me }, get store() { return store }, get dates() { return dates }, manager: () => manager(), reload: loadDates, wish: t => { draft = t; location.hash = 'board' } };
+async function loadDates() { try { dates = await store.dates() } catch (e) { console.error(e); dates = [] } }
 async function loadStays() { stays = []; if (inOwners()) try { stays = await store.stays() } catch (e) { console.error(e); if (e.code !== 'permission-denied') throw e } }
-async function refresh() { data = await store.load(); await loadStays() }
+async function refresh() { [data] = await Promise.all([store.load(), loadStays(), loadDates()]) }
 function route() {
   if (!me) return; const h = location.hash.slice(1);
   if (h.startsWith('p-')) return play(h);
   opening++; if (!$('player').hidden) { Player.close(); $('player').hidden = true; $('site').hidden = false }
-  $('nav').hidden = false; for (const a of $('nav').querySelectorAll('a')) if (a.dataset.s === (['board', 'people', 'records', 'lake'].includes(h) ? h : h ? 'puzzles' : 'home')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); fresh(); $('navLake').hidden = !inOwners(); menu(false); $('more').classList.toggle('here', h === 'people' || h === 'lake'); $('out').hidden = store.demo;
-  if (h === 'add') add(); else if (h.startsWith('edit-')) edit(h.slice(5)); else if (h === 'board') board2(); else if (h === 'records') recordsPage(); else if (h === 'lake') { if (inOwners()) Lake.page(lakeKit); else { location.hash = ''; return } } else if (!h) home(); else if (h === 'people') people(); else shelf();
+  $('nav').hidden = false; for (const a of $('nav').querySelectorAll('a')) if (a.dataset.s === (['board', 'people', 'records', 'lake', 'birthdays'].includes(h) ? h : h ? 'puzzles' : 'home')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); fresh(); $('navLake').hidden = !inOwners(); menu(false); $('more').classList.toggle('here', ['people', 'lake', 'birthdays'].includes(h)); $('out').hidden = store.demo;
+  if (h === 'add') add(); else if (h.startsWith('edit-')) edit(h.slice(5)); else if (h === 'board') board2(); else if (h === 'records') recordsPage(); else if (h === 'birthdays') Dates.page(datesKit); else if (h === 'lake') { if (inOwners()) Lake.page(lakeKit); else { location.hash = ''; return } } else if (!h) home(); else if (h === 'people') people(); else shelf();
   scrollTo(0, 0);
 }
 function menu(on) { $('menu').hidden = !on; $('more').setAttribute('aria-expanded', String(on)) }
@@ -212,7 +214,7 @@ $('out').onclick = () => store.signOut();
   $('demo').hidden = !store.demo; $('bDlPhoto').hidden = $('bDlKeep').hidden = store.demo;
   store.start(async s => {
     if (s.state === 'in') { me = s.me; try { await refresh(); if (stopPosts) stopPosts(); route(); stopPosts = store.watchPosts(l => { posts = l; drawPosts(); news(); fresh() }, e => { console.error(e); if ($('posts')) $('posts').textContent = 'The messages could not load. Reload the page.' }) } catch (e) { console.error(e); view.innerHTML = '<h1>The shelf could not load</h1><p class="lede">Check your connection and reload the page.</p>' } return }
-    if (stopPosts) { stopPosts(); stopPosts = null } posts = []; draft = repDraft = openRep = ''; me = null; stays = []; $('nav').hidden = true; Player.close(); $('player').hidden = true; $('site').hidden = false;
+    if (stopPosts) { stopPosts(); stopPosts = null } posts = []; draft = repDraft = openRep = ''; me = null; stays = []; dates = []; $('nav').hidden = true; Player.close(); $('player').hidden = true; $('site').hidden = false;
     if (s.state === 'out') signIn(s.error); else if (s.state === 'confirm') confirmEmail(s); else if (s.state === 'denied') denied(s.email); else view.innerHTML = '<h1>Could not sign you in</h1><p class="lede">Check your connection and reload the page.</p>';
   });
 })();

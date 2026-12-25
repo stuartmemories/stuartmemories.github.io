@@ -64,6 +64,22 @@ service cloud.firestore {
         && request.resource.data.by == request.auth.uid && request.resource.data.jpg is bytes;
       allow delete: if member() && (resource.data.by == request.auth.uid || admin());
     }
+    // Birthdays and anniversaries: everyone sees them and can add one. year is 0 when it is left out.
+    match /dates/{id} {
+      allow read: if member();
+      allow create: if member() && famDate() && request.resource.data.by == request.auth.uid
+        && short(request.resource.data.byName, 40) && request.resource.data.at is int;
+      allow update: if member() && famDate() && (resource.data.by == request.auth.uid || admin())
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'month', 'day', 'year', 'kind']);
+      allow delete: if member() && (resource.data.by == request.auth.uid || admin());
+      function famDate() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['name', 'month', 'day', 'year', 'kind', 'by', 'byName', 'at'])
+          && short(d.name, 60) && d.name.size() > 0 && d.kind in ['birthday', 'anniversary']
+          && d.month is int && d.month >= 1 && d.month <= 12 && d.day is int && d.day >= 1 && d.day <= 31
+          && d.year is int && (d.year == 0 || (d.year >= 1850 && d.year <= 2200));
+      }
+    }
     // Lake Place Schedule: only people in the Owners group, and whoever runs the site.
     match /stays/{id} {
       allow read: if inGroup('owners');

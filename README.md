@@ -9,6 +9,8 @@ A private family site: photo puzzles and a message board. Free to host.
 
 `lake.js` is the Lake Place Schedule. Only the Owners group can read it; the `stays` rule enforces that.
 
-Planned, one at a time: albums and stories, games link, family dates, house notes, recipes, "download everything" backup.
+`dates.js` is Birthdays (and anniversaries), open to everyone on the list.
+
+Planned, one at a time: albums and stories, games link, house notes, recipes, "download everything" backup.
 
 When a script or stylesheet changes, raise the `?v=` number in `index.html` so everyone gets the new version right away.
