@@ -132,17 +132,29 @@ function edit(id) {
    roles: owner (cannot be removed, chooses managers), admin (a manager), member */
 const manager = () => me.role === 'owner' || me.role === 'admin';
 const tag = r => r === 'owner' ? ' (runs the site)' : r === 'admin' ? ' (can add people)' : '';
+/* groups: everyone is always in "Everyone"; the owner ticks the rest. A new person starts with none. */
+const count = n => n === 1 ? '1 person' : n + ' people';
+const BUILT_IN = [{ id: 'owners', name: 'Owners' }, { id: 'immediate', name: 'Immediate Family' }];
 async function people() {
   view.innerHTML = '<p class="wait">Opening the family list…</p>';
-  const mine = manager(), byName = (a, b) => a.name.localeCompare(b.name); let l;
-  try { l = (mine ? await store.members() : await store.roster()).sort(byName); if (mine && store.saveRoster) await store.saveRoster(l) } catch (e) { console.error(e); view.innerHTML = '<p class="err"></p>'; view.firstChild.textContent = why(e); return }
+  const mine = manager(), boss = me.role === 'owner', byName = (a, b) => a.name.localeCompare(b.name); let l, extra = [];
+  try { l = (mine ? await store.members() : await store.roster()).sort(byName); if (mine && store.saveRoster) await store.saveRoster(l); if (boss) extra = await store.groups() } catch (e) { console.error(e); view.innerHTML = '<p class="err"></p>'; view.firstChild.textContent = why(e); return }
   if (location.hash !== '#people') return;
   const canRemove = m => mine && m.role !== 'owner' && m.email !== me.email && (m.role === 'member' || me.role === 'owner');
-  view.innerHTML = `<h1>Family list</h1><p class="lede">${mine ? 'Only these people can open the site. Everyone sees the names. Only you and other managers see the email addresses.' : 'Everyone who can open this site. To add someone, ask a person marked below.'}</p><ul class="people">${l.map(m => `<li><div>${esc(m.name)}${tag(m.role)}${mine ? `<small>${esc(m.email)}</small>` : ''}</div>${canRemove(m) ? `<button class="btn" data-e="${esc(m.email)}">Remove</button>` : ''}</li>`).join('')}</ul>` +
-    (mine ? `<h2>Add someone</h2><form id="f"><label>Name<input type="text" id="nm" maxlength="40" required autocomplete="off"></label><label>Email they will sign in with<input type="email" id="em" required autocomplete="off"></label>${me.role === 'owner' ? '<label class="chk"><input type="checkbox" id="mg"> Let this person add and remove family members, and delete posts or pictures</label>' : ''}<p class="err" role="alert"></p><button class="btn go" id="save">Add to the family list</button></form>` : '');
+  const groups = [...BUILT_IN, ...extra], chips = (on, who) => `<div class="groups" role="group" aria-label="Groups for ${esc(who)}">${groups.map(g => `<button type="button" class="btn" data-g="${esc(g.id)}" aria-pressed="${on.includes(g.id)}">${esc(g.name)}</button>`).join('')}</div>`;
+  view.innerHTML = `<h1>Family list</h1><p class="lede">${mine ? 'Only these people can open the site. Everyone sees the names. Only you and other managers see the email addresses.' : 'Everyone who can open this site. To add someone, ask a person marked below.'}</p><ul class="people">${l.map(m => `<li><div>${esc(m.name)}${tag(m.role)}${mine ? `<small>${esc(m.email)}</small>` : ''}${boss && m.email !== me.email ? `<div data-who="${esc(m.email)}">${chips(m.groups || [], m.name)}</div>` : ''}</div>${canRemove(m) ? `<button class="btn" data-e="${esc(m.email)}">Remove</button>` : ''}</li>`).join('')}</ul>` +
+    (mine ? `<h2>Add someone</h2><form id="f"><label>Name<input type="text" id="nm" maxlength="40" required autocomplete="off"></label><label>Email they will sign in with<input type="email" id="em" required autocomplete="off"></label>${me.role === 'owner' ? '<label class="chk"><input type="checkbox" id="mg"> Let this person add and remove family members, and delete posts or pictures</label>' : ''}${boss ? `<div id="ng"><span class="lab">Groups</span>${chips([], 'the new person')}</div>` : ''}<p class="err" role="alert"></p><button class="btn go" id="save">Add to the family list</button></form>` : '') +
+    (boss ? `<h2 style="margin-top:44px">Groups</h2><p class="lede">Groups decide who can see private sections as they are added. Everyone on the list can always see puzzles, messages and records. You see everything. Only you can change groups.</p><ul class="glist">${groups.map(g => { const n = l.filter(m => (m.groups || []).includes(g.id)).length; return `<li><div>${esc(g.name)}<small data-c="${esc(g.id)}"> ${count(n)}</small></div>${extra.includes(g) ? `<button class="btn" data-gone="${esc(g.id)}">Remove</button>` : ''}</li>` }).join('')}</ul><form id="gf"><label>New group<input type="text" id="gn" maxlength="30" autocomplete="off" required></label><div><button class="btn" id="gs">Create group</button></div></form>` : '');
   if (!mine) return;
+  if (boss) {
+    for (const w of view.querySelectorAll('[data-who]')) w.onclick = async e => { const b = e.target.closest('[data-g]'); if (!b || b.disabled) return; const m = l.find(x => x.email === w.dataset.who), g = new Set(m.groups || []), on = !g.has(b.dataset.g); on ? g.add(b.dataset.g) : g.delete(b.dataset.g);
+      for (const x of w.querySelectorAll('button')) x.disabled = true; try { await store.setGroups(m.email, [...g]); m.groups = [...g]; b.setAttribute('aria-pressed', String(on)); for (const c of view.querySelectorAll('[data-c]')) c.textContent = ' ' + count(l.filter(x => (x.groups || []).includes(c.dataset.c)).length); toast(on ? `${m.name} is in ${b.textContent}` : `${m.name} is out of ${b.textContent}`) } catch (x) { console.error(x); toast(why(x)) } for (const x of w.querySelectorAll('button')) x.disabled = false };
+    $('ng').onclick = e => { const b = e.target.closest('[data-g]'); if (b) b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')) };
+    $('gf').onsubmit = async e => { e.preventDefault(); const name = $('gn').value.trim(); if (!name) return; if (groups.some(g => g.name.toLowerCase() === name.toLowerCase()) || name.toLowerCase() === 'everyone') return toast('There is already a group with that name.'); $('gs').disabled = true; try { await store.saveGroups([...extra, { id: 'g' + Date.now().toString(36), name }]); await people(); toast('Group created: ' + name) } catch (x) { console.error(x); toast(why(x)); if ($('gs')) $('gs').disabled = false } };
+    for (const b of view.querySelectorAll('[data-gone]')) twice(b, 'Tap again to remove', async () => { await store.saveGroups(extra.filter(g => g.id !== b.dataset.gone)); people() });
+  }
   for (const b of view.querySelectorAll('[data-e]')) twice(b, 'Tap again to remove', async () => { await store.removeMember(b.dataset.e); people() });
-  $('f').onsubmit = e => { e.preventDefault(); busy($('save'), async () => { const m = { name: $('nm').value.trim(), email: $('em').value.trim().toLowerCase(), role: $('mg') && $('mg').checked ? 'admin' : 'member' }; if (!m.name) throw { say: 'Type a name.' }; if (l.some(x => x.email === m.email)) throw { say: 'That address is already on the list.' }; await store.saveMember(m); await people(); toast(m.name + ' can sign in now') }) };
+  $('f').onsubmit = e => { e.preventDefault(); busy($('save'), async () => { const m = { name: $('nm').value.trim(), email: $('em').value.trim().toLowerCase(), role: $('mg') && $('mg').checked ? 'admin' : 'member', groups: $('ng') ? [...$('ng').querySelectorAll('[aria-pressed=true]')].map(b => b.dataset.g) : [] }; if (!m.name) throw { say: 'Type a name.' }; if (l.some(x => x.email === m.email)) throw { say: 'That address is already on the list.' }; await store.saveMember(m); await people(); toast(m.name + ' can sign in now') }) };
 }
 
 /* puzzle links look like #p-<id>, or #p-<id>-<pieces>-<shape>-<turned> for a challenge */
@@ -174,10 +186,14 @@ function route() {
   if (!me) return; const h = location.hash.slice(1);
   if (h.startsWith('p-')) return play(h);
   opening++; if (!$('player').hidden) { Player.close(); $('player').hidden = true; $('site').hidden = false }
-  $('nav').hidden = false; for (const a of $('nav').querySelectorAll('a')) if (a.dataset.s === (['board', 'people', 'records'].includes(h) ? h : h ? 'puzzles' : 'home')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); fresh(); $('navPeople').hidden = false; $('out').hidden = store.demo;
+  $('nav').hidden = false; for (const a of $('nav').querySelectorAll('a')) if (a.dataset.s === (['board', 'people', 'records'].includes(h) ? h : h ? 'puzzles' : 'home')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); fresh(); menu(false); $('more').classList.toggle('here', h === 'people'); $('out').hidden = store.demo;
   if (h === 'add') add(); else if (h.startsWith('edit-')) edit(h.slice(5)); else if (h === 'board') board2(); else if (h === 'records') recordsPage(); else if (!h) home(); else if (h === 'people') people(); else shelf();
   scrollTo(0, 0);
 }
+function menu(on) { $('menu').hidden = !on; $('more').setAttribute('aria-expanded', String(on)) }
+$('more').onclick = () => menu($('menu').hidden);
+document.addEventListener('click', e => { if (!e.target.closest('.more') || e.target.closest('#menu')) menu(false) });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('menu').hidden) { menu(false); $('more').focus() } });
 addEventListener('hashchange', route);
 addEventListener('beforeunload', e => { if (Player.busy()) e.preventDefault() });
 $('out').onclick = () => store.signOut();

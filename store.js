@@ -13,6 +13,7 @@ window.makeStore = async function (cfg) {
       { id: 's1', text: 'Who has old pictures from the dock? Post them and I will try every one.', by: 'a', byName: 'Player A', at: now - 2 * day, parent: '' },
       { id: 's2', text: 'I have a whole shoebox. Give me a week to scan them.', by: 'b', byName: 'Player B', at: now - 1.8 * day, parent: 's1' },
       { id: 's3', text: 'The cookies puzzle made me hungry.', by: 'c', byName: 'Player C', at: now - .2 * day, parent: '' }], tell = () => {};
+    let groups = [];
     const members = [{ ...me }, { email: 'player.a@example.com', name: 'Player A', role: 'member' }], full = {};
     return {
       demo: true, start(cb) { cb({ state: 'in', me }) }, async signOut() {}, async google() {}, async emailLink() {},
@@ -26,6 +27,8 @@ window.makeStore = async function (cfg) {
       async post(text, parent) { posts.push({ id: 'm' + Date.now(), text, parent, by: me.id, byName: me.name, at: Date.now() }); tell() },
       async removePost(id) { posts = posts.filter(p => p.id !== id && p.parent !== id); tell() },
       async members() { return members.slice() },
+      async groups() { return groups.slice() }, async saveGroups(l) { groups = l.slice() },
+      async setGroups(e, g) { members.find(m => m.email === e).groups = g },
       async roster() { return members.map(({ name, role }) => ({ name, role })) },
       async saveMember(m) { const i = members.findIndex(x => x.email === m.email); if (i < 0) members.push(m); else members[i] = m },
       async removeMember(e) { members.splice(members.findIndex(x => x.email === e), 1) }
@@ -77,10 +80,14 @@ window.makeStore = async function (cfg) {
     post: (text, parent) => F.addDoc(col('posts'), { text, parent, by: me.id, byName: me.name, at: Date.now() }),
     removePost: id => F.deleteDoc(ref('posts', id)),
     async members() { return (await F.getDocs(col('members'))).docs.map(d => ({ email: d.id, ...d.data() })) },
+    // names of the extra groups; only the owner can read or change them
+    async groups() { const d = await F.getDoc(ref('site', 'groups')); return d.exists() ? d.data().list : [] },
+    saveGroups: l => F.setDoc(ref('site', 'groups'), { list: l }),
+    setGroups: (e, g) => F.updateDoc(ref('members', e), { groups: g }),
     // names only, for everyone; the managers' page rewrites it from the real list each time it opens
     async roster() { const d = await F.getDoc(ref('site', 'roster')); return d.exists() ? d.data().people : [] },
     saveRoster: l => F.setDoc(ref('site', 'roster'), { people: l.map(({ name, role }) => ({ name, role })) }),
-    saveMember: m => F.setDoc(ref('members', m.email), { name: m.name, role: m.role }),
+    saveMember: m => F.setDoc(ref('members', m.email), { name: m.name, role: m.role, groups: m.groups || [] }),
     removeMember: e => F.deleteDoc(ref('members', e))
   };
 };
