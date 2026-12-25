@@ -14,3 +14,7 @@ A private family site: photo puzzles and a message board. Free to host.
 Planned, one at a time: albums and stories, games link, house notes, recipes, "download everything" backup.
 
 When a script or stylesheet changes, raise the `?v=` number in `index.html` so everyone gets the new version right away.
+
+## Moving puzzles
+
+Short clips are listed in `clips.js`, with the files in `clips/`. Unlike family photos, these files are public, so only add clips that are already public elsewhere. H.264 MP4, about 10 seconds and under 6 MB works well.

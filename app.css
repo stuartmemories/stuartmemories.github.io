@@ -80,7 +80,7 @@ main a:not(.btn):not(.pz a):not(.lead a){color:#1c665f;font-weight:600}
 .overlay{position:absolute;inset:0;display:grid;place-items:center;padding:14px;background:rgba(5,22,20,.6);overflow:auto}
 .card{width:min(560px,100%);background:#16443f;border-radius:14px;padding:clamp(16px,3vw,26px);margin:auto;position:relative;box-shadow:0 20px 50px rgba(0,0,0,.4)}
 .card h2{font-size:28px;margin:0 0 6px;overflow-wrap:anywhere;padding-right:36px}.card p{margin:0 0 12px;color:#b9d2cc}
-#preview img{width:100%;max-height:38vh;object-fit:contain;display:block;border-radius:8px;background:var(--deep)}
+#preview img,#preview video{width:100%;max-height:38vh;object-fit:contain;display:block;border-radius:8px;background:var(--deep)}
 #player .lbl{font-weight:600;margin:14px 0 0;display:flex;justify-content:space-between;gap:8px}.lbl output{color:#b9d2cc;font-weight:400}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.row .go{margin-left:auto}
 #times{list-style:none;margin:6px 0 0;padding:0;font-variant-numeric:tabular-nums}#times li{display:flex;justify-content:space-between;gap:12px;padding:4px 0}
@@ -108,3 +108,8 @@ main a:not(.btn):not(.pz a):not(.lead a){color:#1c665f;font-weight:600}
 .mon{max-width:720px;margin-top:32px}.mon h2{margin-bottom:6px}.dnum{flex:0 0 52px!important;font-weight:800;font-size:30px;line-height:1;font-variant-numeric:tabular-nums}
 select,input[type=number]{font:400 17px Park,sans-serif;color:var(--ink);background:#fff;width:100%;min-height:48px;border:1px solid #8aa39d;border-radius:8px;padding:0 10px;margin-top:6px}select:focus-visible{outline:3px solid #e8a33a;outline-offset:2px}
 .three{display:grid;grid-template-columns:2fr 1fr 1.4fr;gap:12px}
+
+/* moving puzzles: the clip plays out of sight while the pieces show it */
+#vhold{position:absolute;left:0;top:0;width:2px;height:2px;overflow:hidden;opacity:.01;pointer-events:none}#vhold video{width:2px;height:2px}
+.pz .moving{color:var(--ink);font-weight:600}
+.overlay{z-index:3}

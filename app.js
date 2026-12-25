@@ -42,7 +42,7 @@ const titleOf = id => (data.puzzles.find(p => p.id === id) || {}).title;
 function home() {
   const p = data.puzzles[0], rec = records(), l = p ? [...rec.values()].filter(s => s.puzzle === p.id) : [], top = best(l), latest = data.solves.filter(s => titleOf(s.puzzle)).slice(0, 5);
   view.innerHTML = `<h1 class="back">Stuart Memories is back!</h1><p class="lede">Open for business - and FUN</p>
-  ${p ? `<section class="lead"><a href="#p-${esc(p.id)}"><img src="${esc(p.thumb)}" alt=""></a><div><p class="tagline">Newest puzzle</p><h2>${esc(p.title)}</h2><p>From ${esc(p.byName)}, ${day(p.at)}</p><p class="big">${top ? `${esc(top.byName)} has the time to beat: <b>${fmt(top.secs)}</b><br><small>${describe(top)}</small>` : 'Nobody has solved it yet. Set the first time.'}</p><div class="seg"><a class="btn go" href="${top ? dare(top) : '#p-' + esc(p.id)}">${top ? 'Beat it' : 'Play it first'}</a><a class="btn" href="#puzzles">All puzzles</a></div></div></section>` : '<p><a class="btn go" href="#add">Add the first picture</a></p>'}
+  ${p ? `<section class="lead"><a href="#p-${esc(p.id)}"><img src="${esc(p.thumb)}" alt=""></a><div><p class="tagline">${p.clip ? 'Newest puzzle, and it moves' : 'Newest puzzle'}</p><h2>${esc(p.title)}</h2><p>From ${esc(p.byName)}, ${day(p.at)}</p><p class="big">${top ? `${esc(top.byName)} has the time to beat: <b>${fmt(top.secs)}</b><br><small>${describe(top)}</small>` : 'Nobody has solved it yet. Set the first time.'}</p><div class="seg"><a class="btn go" href="${top ? dare(top) : '#p-' + esc(p.id)}">${top ? 'Beat it' : 'Play it first'}</a><a class="btn" href="#puzzles">All puzzles</a></div></div></section>` : '<p><a class="btn go" href="#add">Add the first picture</a></p>'}
   <div class="cards">${Dates.card(datesKit)}${inOwners() ? Lake.card(lakeKit) : ''}</div>
   <div class="cols"><section><h2>Latest solves</h2>${latest.length ? `<ul class="feed">${latest.map(s => `<li><div><b>${esc(s.byName)}</b> solved ${esc(titleOf(s.puzzle))} in <b>${fmt(s.secs)}</b>${rec.get(key(s)) === s ? ' <mark>Record</mark>' : ''}<small>${describe(s)}, ${when(s.at)}</small></div><a class="btn" href="${dare(s)}">Beat it</a></li>`).join('')}</ul><p><a href="#records">See all the records</a></p>` : '<p class="wait">No times yet. Somebody has to go first.</p>'}</section>
   <section><h2>Latest messages</h2><div id="news"></div><p><a href="#board">Open the message board</a></p></section></div>`;
@@ -61,7 +61,7 @@ function shelf() {
   const { puzzles, solves } = data, rec = records();
   view.innerHTML = `<div class="head"><div><h1>Pick a picture and piece it together</h1><p class="lede">${puzzles.length ? 'Newest pictures first. Every finish is timed and goes up against the family.' : 'The shelf is empty. Add the first picture.'}</p></div><a class="btn go" href="#add">Add a picture</a></div><div class="shelf">${puzzles.map(p => {
     const l = solves.filter(s => s.puzzle === p.id), b = best([...rec.values()].filter(s => s.puzzle === p.id));
-    return `<article class="pz"><a href="#p-${esc(p.id)}"><img src="${esc(p.thumb)}" alt="" loading="lazy"><h3>${esc(p.title)}</h3></a>${p.note ? `<p>${esc(p.note)}</p>` : ''}<p>From ${esc(p.byName)}, ${day(p.at)}</p><p class="best">${b ? `Time to beat: ${esc(b.byName)}, ${fmt(b.secs)}<br><small>${describe(b)}${l.length > 1 ? `. Solved ${l.length} times` : ''}</small>` : 'Nobody has solved it yet'}</p>${p.by === me.id || manager() ? `<div class="acts"><a class="btn quiet" href="#edit-${esc(p.id)}">Edit</a><button class="btn quiet" data-del="${esc(p.id)}">Remove</button></div>` : ''}</article>` }).join('')}</div>`;
+    return `<article class="pz"><a href="#p-${esc(p.id)}"><img src="${esc(p.thumb)}" alt="" loading="lazy"><h3>${esc(p.title)}</h3></a>${p.clip ? '<p class="moving">Moving puzzle: every piece keeps playing</p>' : ''}${p.note ? `<p>${esc(p.note)}</p>` : ''}<p>From ${esc(p.byName)}, ${day(p.at)}</p><p class="best">${b ? `Time to beat: ${esc(b.byName)}, ${fmt(b.secs)}<br><small>${describe(b)}${l.length > 1 ? `. Solved ${l.length} times` : ''}</small>` : 'Nobody has solved it yet'}</p>${p.clip ? `<div class="acts"><a class="btn quiet" href="${esc(p.youtube)}" target="_blank" rel="noopener">Watch the full flight</a></div>` : p.by === me.id || manager() ? `<div class="acts"><a class="btn quiet" href="#edit-${esc(p.id)}">Edit</a><button class="btn quiet" data-del="${esc(p.id)}">Remove</button></div>` : ''}</article>` }).join('')}</div>`;
   for (const b of view.querySelectorAll('[data-del]')) twice(b, 'Tap again to remove for everyone', async () => { await store.remove(b.dataset.del); await refresh(); route() });
 }
 function board(rec) {
@@ -121,7 +121,7 @@ function add() {
 /* change a picture's title or note; its times stay with it */
 function edit(id) {
   const p = data.puzzles.find(x => x.id === id);
-  if (!p || !(p.by === me.id || manager())) { location.hash = 'puzzles'; return }
+  if (!p || p.clip || !(p.by === me.id || manager())) { location.hash = 'puzzles'; return }
   view.innerHTML = `<h1>Edit title and note</h1><p class="lede">The picture and everyone's times stay the same.</p><form id="f"><div class="pz"><img src="${esc(p.thumb)}" alt=""></div>
   <label>Title<input type="text" id="ti" maxlength="80" required autocomplete="off"></label><label>A note, if you like<input type="text" id="no" maxlength="300" autocomplete="off"></label>
   <p class="err" role="alert"></p><div class="seg"><button class="btn go" id="save">Save changes</button><a class="btn" href="#puzzles">Cancel</a></div></form>`;
@@ -169,8 +169,8 @@ let opening = 0;
 async function play(h) {
   const [, id, n, s, r, help_] = h.split('-'), p = data.puzzles.find(x => x.id === id), my = ++opening;
   if (!p) { location.hash = 'puzzles'; toast('That puzzle is no longer on the shelf.'); return }
-  toast('Opening the picture…'); let url;
-  try { url = await store.image(id) } catch (e) { if (my === opening) { toast(why(e)); location.hash = 'puzzles' } return }
+  toast(p.clip ? 'Opening the clip…' : 'Opening the picture…'); let url;
+  try { url = p.clip || await store.image(id) } catch (e) { if (my === opening) { toast(why(e)); location.hash = 'puzzles' } return }
   if (my !== opening || location.hash.slice(1) !== h) return;
   $('toast').hidden = true; $('site').hidden = true; $('player').hidden = false;
   Player.open(p, url, {
@@ -187,7 +187,7 @@ const lakeKit = { $, view, esc, toast, twice, busy, get me() { return me }, get 
 const datesKit = { $, view, esc, toast, twice, busy, get me() { return me }, get store() { return store }, get dates() { return dates }, manager: () => manager(), reload: loadDates, wish: t => { draft = t; location.hash = 'board' } };
 async function loadDates() { try { dates = await store.dates() } catch (e) { console.error(e); dates = [] } }
 async function loadStays() { stays = []; if (inOwners()) try { stays = await store.stays() } catch (e) { console.error(e); if (e.code !== 'permission-denied') throw e } }
-async function refresh() { [data] = await Promise.all([store.load(), loadStays(), loadDates()]) }
+async function refresh() { [data] = await Promise.all([store.load(), loadStays(), loadDates()]); data.puzzles = [...CLIPS, ...data.puzzles].sort((a, b) => b.at - a.at) }
 function route() {
   if (!me) return; const h = location.hash.slice(1);
   if (h.startsWith('p-')) return play(h);

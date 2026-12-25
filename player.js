@@ -1,9 +1,9 @@
-// The puzzle table. Same engine as the MJM Aloft puzzles, for photos.
+// The puzzle table. Same engine as the MJM Aloft puzzles, for photos and short video clips.
 {
 document.getElementById('player').innerHTML=`
 <header><button class="btn" id="bBack">Back to shelf</button><div id="stats" hidden></div>
 <div class="tools" id="tools" hidden><button class="btn" id="bHint" aria-pressed="true">Hint</button><button class="btn" id="bLid" aria-pressed="false">Box lid</button><button class="btn" id="bScatter">Scatter</button><button class="btn" id="bFit">Fit</button><button class="btn" id="bNew">Settings</button></div></header>
-<main><canvas id="board" aria-label="Puzzle board"></canvas>
+<main><div id="vhold" aria-hidden="true"></div><canvas id="board" aria-label="Puzzle board"></canvas>
 <div class="overlay" id="setup"><div class="card"><h2 id="setupTitle" style="padding:0"></h2><p id="setupText"></p><div id="preview"></div><p id="err" class="err" role="alert"></p>
 <div class="lbl">Pieces <output id="oGrid"></output></div><div class="seg" id="count"></div>
 <div class="lbl">Piece shape</div><div class="seg" id="shape"><button class="btn" data-v="jigsaw">Jigsaw</button><button class="btn" data-v="rect">Rectangles</button><button class="btn" data-v="square">Squares</button></div>
@@ -43,6 +43,11 @@ function grid(){const a=src.w/src.h,n=+st.count;
 function info(){const rot=st.rotate==='on';if(rot&&st.shape==='rect')st.shape='square';mark($('rotate'),st.rotate);mark($('help'),st.help);$('helpNote').textContent={hint:'A faint copy of the picture shows where pieces go.',lid:'A small copy of the picture sits beside the puzzle, like the lid of the box.',none:'No picture at all once you start.'}[st.help];$('rotNote').hidden=!rot;$('shape').querySelector('[data-v=rect]').hidden=rot;mark($('count'),st.count);mark($('shape'),st.shape);times();if(!src)return;const g=grid();$('oGrid').textContent=`${g.cols} × ${g.rows} = ${g.cols*g.rows}`}
 function showPreview(){if(src)$('preview').replaceChildren(src.el)}
 
+function loadClip(p){
+  $('err').textContent='';const v=document.createElement('video');v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.poster=p.thumb;v.setAttribute('aria-label',p.title);
+  v.onloadeddata=()=>{if(cur!==p||src)return;src={kind:'video',el:v,w:v.videoWidth,h:v.videoHeight};$('bStart').disabled=false;info()};
+  v.onerror=()=>{if(cur===p)$('err').textContent='That clip did not open. Go back and try again.'};
+  $('preview').replaceChildren(v);v.src=p.clip;v.play().catch(()=>{})}
 function loadURL(url,name){
   $('err').textContent='';const im=new Image();im.alt=name;
   im.onload=()=>{src={kind:'image',el:im,w:im.naturalWidth,h:im.naturalHeight};showPreview();$('bStart').disabled=false;info()};
@@ -58,7 +63,7 @@ function openPuzzle(p,url,h){
   $('setupTitle').textContent=p.title;$('setupText').textContent=['From '+p.byName,p.note].filter(Boolean).join(' · ');
   const d=h.dare||{};st.count=String(COUNTS.includes(+d.n)?+d.n:COUNTS.includes(+p.pieces)?+p.pieces:24);
   st.shape=['jigsaw','rect','square'].includes(d.s)?d.s:p.shape||'jigsaw';st.rotate=d.r?'on':'off';st.help=['hint','lid','none'].includes(d.h)?d.h:'hint';
-  $('preview').replaceChildren();$('bStart').disabled=true;info();openSetup();loadURL(url,p.title)}
+  $('preview').replaceChildren();$('bStart').disabled=true;info();openSetup();if(p.clip)loadClip(p);else loadURL(url,p.title)}
 function challenge(){const g=game;if(!g||!g.done)return;clearTimeout(winT);const n=hooks.describe({pieces:g.pieces.length,rotate:g.rotate,shape:g.setS,help:g.help});
   hooks.share({text:`I solved "${g.title}" in ${fmt((g.t1-g.t0)/1000)} (${n}). Can you beat me?`,n:g.setN,s:g.setS,r:g.rotate,h:g.help})}
 /* picture help: the easiest help used at any point is what counts for the time */
@@ -87,7 +92,7 @@ function edge(ax,ay,bx,by,straight,S){
 function startGame(){
   if(!src)return;const forRec=false;
   if(game&&game.v&&game.v!==src.el)game.v.pause();
-  const s=src,v=null;
+  const s=src,v=s.kind==='video'?s.el:null;if(v){$('vhold').replaceChildren(v);v.play().catch(()=>{})}
   const{cols,rows}=grid(),shape=st.shape,rotate=st.rotate==='on',crop={x:0,y:0,w:s.w,h:s.h};
   if(shape==='square'||rotate){const a=cols/rows;if(s.w/s.h>a){crop.w=s.h*a;crop.x=(s.w-crop.w)/2}else{crop.h=s.w/a;crop.y=(s.h-crop.h)/2}}
   const PW=1200,PH=PW*crop.h/crop.w,cw=PW/cols,ch=PH/rows,S=Math.min(cw,ch),pad=shape==='jigsaw'?S*.32:0;
@@ -115,7 +120,7 @@ function startGame(){
   scatter();fit();
   $('setup').hidden=true;hideWin();$('tools').hidden=false;$('stats').hidden=false;
   lastSec=-1;stats();dirty=true;
-  {const im=new Image();im.alt='';im.draggable=false;im.src=src.el.src;$('lid').replaceChildren(im);$('lid').classList.remove('big');$('lid').removeAttribute('style')}
+  {const im=new Image();im.alt='';im.draggable=false;im.src=v?cur.thumb:src.el.src;$('lid').replaceChildren(im);$('lid').classList.remove('big');$('lid').removeAttribute('style')}
   showHint(st.help==='hint');showLid(st.help==='lid');
   if(rotate)tip(matchMedia('(pointer:coarse)').matches?'Tap a piece to turn it':'Click a piece to turn it, or press R');else hideTip();
 }
@@ -284,15 +289,17 @@ $('bDlPhoto').onclick=e=>dl(e.currentTarget,solvedCanvas,'photo');
 $('bDlKeep').onclick=e=>dl(e.currentTarget,keepsakeCanvas,'keepsake');
 $('bStart').onclick=()=>startGame(false);$('bBrag').onclick=$('bMiniShare').onclick=challenge;
 for(const id of['bBack','bBack2','bMore'])$(id).onclick=()=>hooks.exit();
-$('bCancel').onclick=()=>{$('setup').hidden=true;if(game&&game.done)miniWin()};
+$('bCancel').onclick=()=>{$('setup').hidden=true;if(game&&game.v)$('vhold').replaceChildren(game.v);if(game&&game.done)miniWin()};
 $('bNew').onclick=openSetup;
 $('bAgain').onclick=()=>startGame(false);
 $('bHint').onclick=()=>{if(game&&!game.done)showHint(!hint)};$('bLid').onclick=()=>{if(game&&!game.done)showLid($('lid').hidden)};
 $('bScatter').onclick=scatter;$('bFit').onclick=()=>game&&fit();
+let nudge=0;
 function tick(){requestAnimationFrame(tick);if($('player').hidden)return;
   const now=performance.now();
   const G=game;
   if(G){
+    if(G.v){if(G.v.paused&&!document.hidden&&now-nudge>1000){nudge=now;G.v.play().catch(()=>{})}if(G.v.readyState>=2&&G.v.currentTime!==G.vt){G.vt=G.v.currentTime;G.paint();dirty=true}}
     if(G.rotate&&!G.done)for(const p of G.pieces){const g=p.g;if(p.locked||g.pieces[0]!==p)continue;
       if(g.spin){dirty=true;if(now-g.spin.t>=SPIN){g.spin=null;if(!drag||drag.g!==g)drop(g)}}
       if(g.wig){dirty=true;if(now-g.wig>=WIG)g.wig=0}}
@@ -302,6 +309,6 @@ function tick(){requestAnimationFrame(tick);if($('player').hidden)return;
   if(dirty){dirty=false;draw()}}
 
 resize();requestAnimationFrame(tick);
-window.Player={open:openPuzzle,close(){$('lid').hidden=true;hideWin();hideTip();game=src=cur=null;dirty=true},busy:()=>!!(game&&game.t0&&!game.done)};
+window.Player={open:openPuzzle,close(){for(const v of[game&&game.v,...$('player').querySelectorAll('video')])if(v){v.onerror=null;v.pause();v.removeAttribute('src');v.load();v.remove()}$('lid').hidden=true;hideWin();hideTip();game=src=cur=null;dirty=true},busy:()=>!!(game&&game.t0&&!game.done)};
 if(window.STUART_TESTING)window.PZ={game:()=>game,drop};
 }
