@@ -9,6 +9,8 @@ service cloud.firestore {
     function role() { return get(/databases/$(db)/documents/members/$(email())).data.role; }
     function owner() { return member() && role() == 'owner'; }
     function admin() { return member() && role() in ['owner', 'admin']; }
+    function inGroup(g) { return member() && (role() == 'owner'
+      || g in get(/databases/$(db)/documents/members/$(email())).data.get('groups', [])); }
     function short(v, n) { return v is string && v.size() <= n; }
 
     match /members/{id} {
@@ -61,6 +63,21 @@ service cloud.firestore {
       allow create: if member() && request.resource.data.keys().hasOnly(['by', 'jpg'])
         && request.resource.data.by == request.auth.uid && request.resource.data.jpg is bytes;
       allow delete: if member() && (resource.data.by == request.auth.uid || admin());
+    }
+    // Lake Place Schedule: only people in the Owners group, and whoever runs the site.
+    match /stays/{id} {
+      allow read: if inGroup('owners');
+      allow create: if inGroup('owners') && stay() && request.resource.data.by == request.auth.uid
+        && short(request.resource.data.byName, 40) && request.resource.data.at is int;
+      allow update: if inGroup('owners') && stay() && (resource.data.by == request.auth.uid || owner())
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['who', 'from', 'to', 'kind', 'note']);
+      allow delete: if inGroup('owners') && (resource.data.by == request.auth.uid || owner());
+      function stay() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['who', 'from', 'to', 'kind', 'note', 'by', 'byName', 'at'])
+          && short(d.who, 60) && d.who.size() > 0 && short(d.note, 300) && d.kind in ['stay', 'work', 'closed']
+          && d.from.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && d.to.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && d.to >= d.from;
+      }
     }
     match /posts/{id} {
       allow read: if member();

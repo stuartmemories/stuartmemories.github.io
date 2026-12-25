@@ -14,6 +14,9 @@ window.makeStore = async function (cfg) {
       { id: 's2', text: 'I have a whole shoebox. Give me a week to scan them.', by: 'b', byName: 'Player B', at: now - 1.8 * day, parent: 's1' },
       { id: 's3', text: 'The cookies puzzle made me hungry.', by: 'c', byName: 'Player C', at: now - .2 * day, parent: '' }], tell = () => {};
     let groups = [];
+    const iso = n => { const d = new Date(now + n * day); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-') };
+    const St = (id, who, a, b, kind, note) => ({ id, who, from: iso(a), to: iso(b), kind, note, by: id, byName: who, at: now });
+    let stays = [St('k1', 'Player A', -1, 2, 'stay', 'Ice fishing'), St('k2', 'Player B and kids', 1, 5, 'stay', ''), St('k3', 'Everyone', 14, 16, 'work', 'Dock repairs and firewood')];
     const members = [{ ...me }, { email: 'player.a@example.com', name: 'Player A', role: 'member' }], full = {};
     return {
       demo: true, start(cb) { cb({ state: 'in', me }) }, async signOut() {}, async google() {}, async emailLink() {},
@@ -27,6 +30,9 @@ window.makeStore = async function (cfg) {
       async post(text, parent) { posts.push({ id: 'm' + Date.now(), text, parent, by: me.id, byName: me.name, at: Date.now() }); tell() },
       async removePost(id) { posts = posts.filter(p => p.id !== id && p.parent !== id); tell() },
       async members() { return members.slice() },
+      async stays() { return stays.slice() },
+      async saveStay(id, x) { if (id) stays = stays.map(s => s.id === id ? { ...s, ...x } : s); else stays.push({ ...x, id: 's' + Date.now(), by: me.id, byName: me.name, at: Date.now() }) },
+      async removeStay(id) { stays = stays.filter(s => s.id !== id) },
       async groups() { return groups.slice() }, async saveGroups(l) { groups = l.slice() },
       async setGroups(e, g) { members.find(m => m.email === e).groups = g },
       async roster() { return members.map(({ name, role }) => ({ name, role })) },
@@ -80,6 +86,10 @@ window.makeStore = async function (cfg) {
     post: (text, parent) => F.addDoc(col('posts'), { text, parent, by: me.id, byName: me.name, at: Date.now() }),
     removePost: id => F.deleteDoc(ref('posts', id)),
     async members() { return (await F.getDocs(col('members'))).docs.map(d => ({ email: d.id, ...d.data() })) },
+    // the lake place schedule: the database only answers people in the Owners group
+    async stays() { return rows(await F.getDocs(F.query(col('stays'), F.orderBy('from', 'desc'), F.limit(500)))) },
+    saveStay: (id, x) => id ? F.updateDoc(ref('stays', id), x) : F.addDoc(col('stays'), { ...x, by: me.id, byName: me.name, at: Date.now() }),
+    removeStay: id => F.deleteDoc(ref('stays', id)),
     // names of the extra groups; only the owner can read or change them
     async groups() { const d = await F.getDoc(ref('site', 'groups')); return d.exists() ? d.data().list : [] },
     saveGroups: l => F.setDoc(ref('site', 'groups'), { list: l }),
