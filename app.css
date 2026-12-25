@@ -70,18 +70,18 @@ mark{background:#f3c65f;color:#3b2900;border-radius:4px;padding:1px 7px;font-wei
 main a:not(.btn):not(.pz a):not(.lead a){color:#1c665f;font-weight:600}
 @media(max-width:700px){.lead,.rec{grid-template-columns:minmax(0,1fr)}.lead img{min-height:0;aspect-ratio:4/3}.rec img{aspect-ratio:21/9}}
 /* the puzzle table */
-#player{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;background:#0f3531;color:#f2f8f6;color-scheme:dark}
-#player header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:8px max(2vw,10px);background:var(--deep)}
+#player,#arcade{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;background:#0f3531;color:#f2f8f6;color-scheme:dark}
+:is(#player,#arcade) header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:8px max(2vw,10px);background:var(--deep)}
 #stats{font-weight:600;color:#b9d2cc;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tools{display:flex;flex-wrap:wrap;gap:6px;margin-inline-start:auto}
-#player .btn{color:#f2f8f6;background:#1b4f49;border-color:rgba(255,255,255,.16)}#player .btn:hover{border-color:rgba(255,255,255,.45)}
-#player .btn[aria-pressed=true]{background:#2f8a80;border-color:#b9e3da}#player .go{background:var(--red);border-color:var(--red)}
-#player main{position:relative;flex:1}#board{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block;cursor:grab}
+:is(#player,#arcade) .btn{color:#f2f8f6;background:#1b4f49;border-color:rgba(255,255,255,.16)}:is(#player,#arcade) .btn:hover{border-color:rgba(255,255,255,.45)}
+:is(#player,#arcade) .btn[aria-pressed=true]{background:#2f8a80;border-color:#b9e3da}:is(#player,#arcade) .go{background:var(--red);border-color:var(--red)}
+:is(#player,#arcade) main{position:relative;flex:1}#board{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block;cursor:grab}
 .overlay{position:absolute;inset:0;display:grid;place-items:center;padding:14px;background:rgba(5,22,20,.6);overflow:auto}
 .card{width:min(560px,100%);background:#16443f;border-radius:14px;padding:clamp(16px,3vw,26px);margin:auto;position:relative;box-shadow:0 20px 50px rgba(0,0,0,.4)}
 .card h2{font-size:28px;margin:0 0 6px;overflow-wrap:anywhere;padding-right:36px}.card p{margin:0 0 12px;color:#b9d2cc}
 #preview img,#preview video{width:100%;max-height:38vh;object-fit:contain;display:block;border-radius:8px;background:var(--deep)}
-#player .lbl{font-weight:600;margin:14px 0 0;display:flex;justify-content:space-between;gap:8px}.lbl output{color:#b9d2cc;font-weight:400}
+:is(#player,#arcade) .lbl{font-weight:600;margin:14px 0 0;display:flex;justify-content:space-between;gap:8px}.lbl output{color:#b9d2cc;font-weight:400}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.row .go{margin-left:auto}
 #times{list-style:none;margin:6px 0 0;padding:0;font-variant-numeric:tabular-nums}#times li{display:flex;justify-content:space-between;gap:12px;padding:4px 0}
 .win{background:none;place-items:end center;pointer-events:none}.win .card{pointer-events:auto;margin:0 auto 8px}.win .row .go{margin-left:0}
@@ -89,7 +89,7 @@ main a:not(.btn):not(.pz a):not(.lead a){color:#1c665f;font-weight:600}
 .mini{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;background:rgba(11,43,40,.95);border-radius:12px;padding:6px 10px;font-weight:600;max-width:calc(100% - 20px);width:max-content}
 .tip{padding:10px 18px;pointer-events:none;text-align:center}
 #lid{position:absolute;left:10px;bottom:10px;width:clamp(120px,26vw,240px);padding:4px;background:#f2f8f6;border:0;border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.55);cursor:grab;touch-action:none;z-index:2}#lid.big{width:min(560px,82vw)}#lid img{width:100%;display:block;border-radius:3px;pointer-events:none}
-@media(max-width:600px){nav a,nav button{padding:0 9px;font-size:16px}#player .btn{padding:0 11px;font-size:15px}.top nav{width:100%;margin-left:-12px}.card h2{font-size:24px}}
+@media(max-width:600px){nav a,nav button{padding:0 9px;font-size:16px}:is(#player,#arcade) .btn{padding:0 11px;font-size:15px}.top nav{width:100%;margin-left:-12px}.card h2{font-size:24px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* lake place schedule */
 .month{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}.month h2{margin:0;flex:1;min-width:9em}
@@ -114,3 +114,11 @@ select,input[type=number]{font:400 17px Park,sans-serif;color:var(--ink);backgro
 .pz .moving{color:var(--ink);font-weight:600}
 .overlay{z-index:3}
 .post.pinned{border:1px solid var(--line);border-left:5px solid #b8321f;border-radius:8px;padding:14px 16px;margin-bottom:18px;background:var(--wash)}.post.pinned+.post.pinned{margin-top:-6px}.pin{margin:0 0 4px;font-weight:700;color:#b8321f}
+/* games */
+.together{display:flex;flex-wrap:wrap;gap:18px 36px;align-items:center;background:var(--pine);color:#fff;border-radius:10px;padding:clamp(20px,3.5vw,36px);margin:0 0 44px}.together>div{flex:1 1 320px}.together p{margin:0 0 10px;max-width:38em}.together p:last-child{margin:0}
+.solo canvas{width:100%;aspect-ratio:8/5;display:block;border-radius:6px}.done{cursor:default;color:var(--mute);background:var(--wash)}.done:hover{border-color:var(--line)}.board .cols{margin-top:22px}.board h3{font-size:20px;margin:0 0 6px}
+.ranks{list-style:none;margin:0;padding:0;font-variant-numeric:tabular-nums}.ranks li{display:flex;gap:10px;align-items:baseline;padding:7px 8px;border-radius:6px}.ranks i{font-style:normal;width:1.4em;opacity:.75}.ranks span{flex:1;overflow-wrap:anywhere}.board .ranks .me{background:#fff}#arcade .ranks .me{background:rgba(255,255,255,.14)}
+#arcade header{background:rgba(5,22,30,.82);flex-wrap:nowrap}#arcade main{overflow:hidden}#aCv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block;outline:0;user-select:none;-webkit-user-select:none}#aName{flex:1;font-size:18px;line-height:1.15}#aScore{font-weight:800;font-size:26px;line-height:1;align-self:center;font-variant-numeric:tabular-nums}#arcade .tools{flex-wrap:nowrap;gap:12px}#arcade .btn{white-space:nowrap}
+.how{margin:0 0 14px;padding-left:20px;display:grid;gap:6px}#arcade .card h3{font-size:19px;margin:14px 0 4px}#arcade .word{font-size:20px;color:#ffe27a;font-weight:600}.bad{color:#ffb4a3!important}
+@media(max-width:600px){#aName{font-size:15px}}
+.board .cols{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}

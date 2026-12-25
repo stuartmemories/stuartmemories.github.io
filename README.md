@@ -18,3 +18,7 @@ When a script or stylesheet changes, raise the `?v=` number in `index.html` so e
 ## Moving puzzles
 
 Short clips are listed in `clips.js`, with the files in `clips/`. Unlike family photos, these files are public, so only add clips that are already public elsewhere. H.264 MP4, about 10 seconds and under 6 MB works well.
+
+## Games
+
+`arcade.js` holds the solo games, `games.js` the Games page, high scores and the screen that runs them. To add a game, add an object with the same fields to the list at the end of `arcade.js`; scores need no change to the rules.
