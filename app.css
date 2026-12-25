@@ -130,3 +130,6 @@ select,input[type=number]{font:400 17px Park,sans-serif;color:var(--ink);backgro
 #joinNote{display:grid;gap:6px;margin:16px 0 0!important}.joining .card>:not(h2):not(#setupText):not(#err){display:none}
 .mini-pic{width:64px;height:48px;object-fit:cover;border-radius:5px;flex:none}.feed .quiet{padding:0 4px}.tables{margin:0 0 40px}.tables>p{margin:0 0 8px;color:var(--mute)}
 @media(max-width:600px){.place .feed li{flex-wrap:wrap}.place .feed li>div{flex:1 1 55%}}
+/* emoji picker */
+.emos{border:1px solid var(--line);border-radius:10px;background:#fff;padding:8px;margin-top:8px;max-height:264px;overflow-y:auto;overscroll-behavior:contain}.emos>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr))}.emos>div+div{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}.emos button{font-size:26px;line-height:1;height:44px;background:none;border:0;border-radius:8px;padding:0;cursor:pointer}.emos button:hover{background:var(--wash)}
+.emo>.btn{gap:8px}
