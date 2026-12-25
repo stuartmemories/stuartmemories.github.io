@@ -30,6 +30,7 @@ window.makeStore = async function (cfg) {
       async solve(s) { solves.unshift({ ...s, by: me.id, byName: me.name, at: Date.now() }) },
       watchPosts(cb) { tell = () => cb(posts.slice()); tell(); return () => { tell = () => {} } },
       async post(text, parent) { posts.push({ id: 'm' + Date.now(), text, parent, by: me.id, byName: me.name, at: Date.now() }); tell() },
+      async editPost(id, text) { posts = posts.map(p => p.id === id ? { ...p, text, edited: Date.now() } : p); tell() },
       async pin(id, on) { posts = posts.map(p => p.id === id ? { ...p, pinned: on ? Date.now() : 0 } : p); tell() },
       async removePost(id) { posts = posts.filter(p => p.id !== id && p.parent !== id); tell() },
       async members() { return members.slice() },
@@ -90,6 +91,8 @@ window.makeStore = async function (cfg) {
     // live: new messages appear for everyone without reloading
     watchPosts: (cb, err) => F.onSnapshot(F.query(col('posts'), F.orderBy('at', 'desc'), F.limit(500)), s => cb(rows(s)), err),
     post: (text, parent) => F.addDoc(col('posts'), { text, parent, by: me.id, byName: me.name, at: Date.now() }),
+    // only the person who wrote it
+    editPost: (id, text) => F.updateDoc(ref('posts', id), { text, edited: Date.now() }),
     // managers only: pinned is the time it was pinned, or 0
     pin: (id, on) => F.updateDoc(ref('posts', id), { pinned: on ? Date.now() : 0 }),
     removePost: id => F.deleteDoc(ref('posts', id)),

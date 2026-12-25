@@ -102,7 +102,12 @@ service cloud.firestore {
         && short(request.resource.data.text, 2000) && request.resource.data.text.size() > 0
         && short(request.resource.data.parent, 60) && short(request.resource.data.byName, 40)
         && request.resource.data.at is int;
-      // Managers can pin a message to the top, or unpin it. Nobody can change what a message says.
+      // Only the person who wrote a message can change its words, and it is marked as edited.
+      allow update: if member() && resource.data.by == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'edited'])
+        && short(request.resource.data.text, 2000) && request.resource.data.text.size() > 0
+        && request.resource.data.edited is int && request.resource.data.edited > 0;
+      // Managers can pin a message to the top, or unpin it. They cannot change what it says.
       allow update: if admin() && resource.data.parent == ''
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pinned'])
         && request.resource.data.pinned is int;

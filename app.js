@@ -74,7 +74,7 @@ function board(rec) {
 }
 
 /* message board: messages with one level of replies */
-let posts = [], stopPosts = null, openRep = '', draft = '', repDraft = '';
+let posts = [], stopPosts = null, openRep = '', draft = '', repDraft = '', editing = '', editDraft = '';
 const seen = { get() { try { return +localStorage.getItem('stuart-seen') || 0 } catch (e) { return 0 } }, set(v) { try { localStorage.setItem('stuart-seen', v) } catch (e) {} } };
 const when = t => { const m = (Date.now() - t) / 6e4; return m < 1 ? 'just now' : m < 60 ? Math.floor(m) + ' min ago' : m < 1440 ? Math.floor(m / 60) + ' hr ago' : day(t) };
 function fresh() { const on = location.hash === '#board'; if (on && posts.length) seen.set(Math.max(...posts.map(p => p.at))); const n = on ? 0 : posts.filter(p => p.by !== me.id && p.at > seen.get()).length; $('fresh').hidden = !n; $('fresh').textContent = n; $('fresh').setAttribute('aria-label', n + ' new') }
@@ -86,15 +86,19 @@ function board2() {
 }
 function drawPosts() {
   const box = $('posts'); if (!box) return;
-  const typing = document.activeElement && document.activeElement.id === 'rt', ids = new Set(posts.map(p => p.id)), kids = id => posts.filter(p => p.parent === id).sort((a, b) => a.at - b.at);
+  const act = document.activeElement, typing = act && ['rt', 'et'].includes(act.id) && [act.id, act.selectionStart, act.selectionEnd], ids = new Set(posts.map(p => p.id)), kids = id => posts.filter(p => p.parent === id).sort((a, b) => a.at - b.at);
   const last = p => Math.max(p.at, ...kids(p.id).map(k => k.at)), tops = posts.filter(p => !p.parent || !ids.has(p.parent)).sort((a, b) => (b.pinned || 0) - (a.pinned || 0) || last(b) - last(a));
-  const one = (p, top) => `<div>${p.pinned ? '<p class="pin">Pinned</p>' : ''}<p class="who">${esc(p.byName)}<span>${when(p.at)}</span></p><p class="said">${esc(p.text)}</p><div class="acts">${top ? `<button class="btn quiet" data-rep="${esc(p.id)}">Reply</button>` : ''}${top && !p.parent && manager() ? `<button class="btn quiet" data-pin="${esc(p.id)}">${p.pinned ? 'Unpin' : 'Pin to top'}</button>` : ''}${p.by === me.id || manager() ? `<button class="btn quiet" data-rm="${esc(p.id)}">Delete</button>` : ''}</div></div>`;
+  const one = (p, top) => `<div>${p.pinned ? '<p class="pin">Pinned</p>' : ''}<p class="who">${esc(p.byName)}<span>${when(p.at)}${p.edited ? ', edited' : ''}</span></p>${editing === p.id ? '<form id="ef"><textarea id="et" maxlength="2000" aria-label="Edit your message" required></textarea><div class="seg"><button class="btn go" id="es">Save changes</button><button type="button" class="btn" id="ec">Cancel</button></div></form>' : `<p class="said">${esc(p.text)}</p><div class="acts">${top ? `<button class="btn quiet" data-rep="${esc(p.id)}">Reply</button>` : ''}${p.by === me.id ? `<button class="btn quiet" data-ed="${esc(p.id)}">Edit</button>` : ''}${top && !p.parent && manager() ? `<button class="btn quiet" data-pin="${esc(p.id)}">${p.pinned ? 'Unpin' : 'Pin to top'}</button>` : ''}${p.by === me.id || manager() ? `<button class="btn quiet" data-rm="${esc(p.id)}">Delete</button>` : ''}</div>`}</div>`;
   box.innerHTML = tops.map(p => { const k = kids(p.id); return `<article class="post${p.pinned ? ' pinned' : ''}">${one(p, true)}${k.length ? `<div class="reps">${k.map(x => one(x)).join('')}</div>` : ''}${openRep === p.id ? '<form id="rf"><textarea id="rt" maxlength="2000" aria-label="Your reply" required></textarea><div class="seg"><button class="btn go" id="rs">Post reply</button><button type="button" class="btn" id="rc">Cancel</button></div></form>' : ''}</article>` }).join('') || '<p class="wait">No messages yet. Say hello.</p>';
-  for (const b of box.querySelectorAll('[data-rep]')) b.onclick = () => { openRep = b.dataset.rep; repDraft = ''; drawPosts(); $('rt').focus() };
+  for (const b of box.querySelectorAll('[data-rep]')) b.onclick = () => { openRep = b.dataset.rep; repDraft = editing = ''; drawPosts(); $('rt').focus() };
   for (const b of box.querySelectorAll('[data-pin]')) b.onclick = () => busy(b, async () => { const on = !(posts.find(p => p.id === b.dataset.pin) || {}).pinned; await store.pin(b.dataset.pin, on); toast(on ? 'Pinned to the top for everyone' : 'No longer pinned') });
   for (const b of box.querySelectorAll('[data-rm]')) twice(b, 'Tap again to delete', async () => { for (const k of kids(b.dataset.rm).filter(k => k.by === me.id || manager())) await store.removePost(k.id); await store.removePost(b.dataset.rm) });
-  if ($('rf')) { $('rt').value = repDraft; if (typing) $('rt').focus(); $('rt').oninput = e => { repDraft = e.target.value }; $('rc').onclick = () => { openRep = ''; drawPosts() };
+  for (const b of box.querySelectorAll('[data-ed]')) b.onclick = () => { editing = b.dataset.ed; openRep = ''; editDraft = (posts.find(p => p.id === editing) || {}).text || ''; drawPosts(); $('et').focus() };
+  if ($('ef')) { const size = () => { $('et').style.height = 'auto'; $('et').style.height = Math.min(innerHeight * .6, $('et').scrollHeight + 4) + 'px' }; $('et').value = editDraft; size(); $('et').oninput = e => { editDraft = e.target.value; size() }; $('ec').onclick = () => { editing = ''; drawPosts() };
+    $('ef').onsubmit = e => { e.preventDefault(); const t = $('et').value.trim(), id = editing, old = posts.find(p => p.id === id); if (!t) return; if (old && old.text === t) { editing = ''; return drawPosts() } busy($('es'), async () => { await store.editPost(id, t); if (editing === id) editing = editDraft = ''; drawPosts(); toast('Changes saved') }) } }
+  if ($('rf')) { $('rt').value = repDraft; $('rt').oninput = e => { repDraft = e.target.value }; $('rc').onclick = () => { openRep = ''; drawPosts() };
     $('rf').onsubmit = e => { e.preventDefault(); const t = $('rt').value.trim(), to = openRep; if (t) busy($('rs'), async () => { await store.post(t, to); openRep = repDraft = ''; drawPosts() }) } }
+  if (typing && $(typing[0])) { $(typing[0]).focus(); $(typing[0]).setSelectionRange(typing[1], typing[2]) }
 }
 
 /* add a picture: redrawn here, which shrinks it and drops hidden details such as GPS location */
@@ -216,7 +220,7 @@ $('out').onclick = () => store.signOut();
   $('demo').hidden = !store.demo; $('bDlPhoto').hidden = $('bDlKeep').hidden = store.demo;
   store.start(async s => {
     if (s.state === 'in') { me = s.me; try { await refresh(); if (stopPosts) stopPosts(); route(); stopPosts = store.watchPosts(l => { posts = l; drawPosts(); news(); fresh() }, e => { console.error(e); if ($('posts')) $('posts').textContent = 'The messages could not load. Reload the page.' }) } catch (e) { console.error(e); view.innerHTML = '<h1>The shelf could not load</h1><p class="lede">Check your connection and reload the page.</p>' } return }
-    if (stopPosts) { stopPosts(); stopPosts = null } posts = []; draft = repDraft = openRep = ''; me = null; stays = []; dates = []; $('nav').hidden = true; Player.close(); $('player').hidden = true; $('site').hidden = false;
+    if (stopPosts) { stopPosts(); stopPosts = null } posts = []; draft = repDraft = openRep = editing = editDraft = ''; me = null; stays = []; dates = []; $('nav').hidden = true; Player.close(); $('player').hidden = true; $('site').hidden = false;
     if (s.state === 'out') signIn(s.error); else if (s.state === 'confirm') confirmEmail(s); else if (s.state === 'denied') denied(s.email); else view.innerHTML = '<h1>Could not sign you in</h1><p class="lede">Check your connection and reload the page.</p>';
   });
 })();
