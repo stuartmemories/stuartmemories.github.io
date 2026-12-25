@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id), view = $('view');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 const day = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-let store, me = null, stays = [], dates = [], scores = [], data = { puzzles: [], solves: [] }, toastT = 0;
+let store, me = null, stays = [], dates = [], scores = [], tables = [], data = { puzzles: [], solves: [] }, toastT = 0;
 function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { $('toast').hidden = true }, 5000) }
 const why = e => ({ 'auth/popup-closed-by-user': 'The sign-in window was closed before finishing.', 'auth/popup-blocked': 'Your browser blocked the sign-in window. Allow pop-ups for this site and try again.', 'auth/invalid-email': 'That email address does not look right.', 'auth/quota-exceeded': 'Too many email links went out today. Use Google, or try again tomorrow.', 'auth/too-many-requests': 'Too many tries. Wait a few minutes and try again.', 'permission-denied': 'You do not have permission to do that.' }[e && e.code] || 'That did not work. Check your connection and try again.');
 async function busy(btn, fn) { const e = view.querySelector('.err'); if (e) e.textContent = ''; btn.disabled = true; try { await fn() } catch (x) { console.error(x); if (e) e.textContent = x.say || why(x); else toast(x.say || why(x)) } btn.disabled = false }
@@ -44,7 +44,7 @@ function home() {
   const p = data.puzzles[0], rec = records(), l = p ? [...rec.values()].filter(s => s.puzzle === p.id) : [], top = best(l), latest = data.solves.filter(s => titleOf(s.puzzle)).slice(0, 5);
   view.innerHTML = `<h1 class="back">Stuart Memories is back!</h1><p class="lede">Open for business - and FUN</p>
   ${p ? `<section class="lead"><a href="#p-${esc(p.id)}"><img src="${esc(p.thumb)}" alt=""></a><div><p class="tagline">${p.clip ? 'Newest puzzle, and it moves' : 'Newest puzzle'}</p><h2>${esc(p.title)}</h2><p>From ${esc(p.byName)}, ${day(p.at)}</p><p class="big">${top ? `${esc(top.byName)} has the time to beat: <b>${fmt(top.secs)}</b><br><small>${describe(top)}</small>` : 'Nobody has solved it yet. Set the first time.'}</p><div class="seg"><a class="btn go" href="${top ? dare(top) : '#p-' + esc(p.id)}">${top ? 'Beat it' : 'Play it first'}</a><a class="btn" href="#puzzles">All puzzles</a></div></div></section>` : '<p><a class="btn go" href="#add">Add the first picture</a></p>'}
-  <div class="cards">${Dates.card(datesKit)}${Games.card(gamesKit)}${inOwners() ? Lake.card(lakeKit) : ''}</div>
+  <div class="cards">${Together.card(teamKit)}${Dates.card(datesKit)}${Games.card(gamesKit)}${inOwners() ? Lake.card(lakeKit) : ''}</div>
   <div class="cols"><section><h2>Latest solves</h2>${latest.length ? `<ul class="feed">${latest.map(s => `<li><div><b>${esc(s.byName)}</b> solved ${esc(titleOf(s.puzzle))} in <b>${fmt(s.secs)}</b>${rec.get(key(s)) === s ? ' <mark>Record</mark>' : ''}<small>${describe(s)}, ${when(s.at)}</small></div><a class="btn" href="${dare(s)}">Beat it</a></li>`).join('')}</ul><p><a href="#records">See all the records</a></p>` : '<p class="wait">No times yet. Somebody has to go first.</p>'}</section>
   <section><h2>Latest messages</h2><div id="news"></div><p><a href="#board">Open the message board</a></p></section></div>${Install.note()}`;
   news(); Dates.wire(datesKit); Install.wire(instKit);
@@ -55,15 +55,16 @@ const lastPin = l => l.filter(p => p.pinned).sort((a, b) => b.pinned - a.pinned)
 /* the records page */
 function recordsPage() {
   const rec = [...records().values()], per = data.puzzles.map(p => [p, rec.filter(s => s.puzzle === p.id).sort((a, b) => b.set - a.set || b.rotate - a.rotate || a.secs - b.secs)]).filter(x => x[1].length);
-  view.innerHTML = `<h1>Puzzle records</h1><p class="lede">Looking for game scores? They are on the <a href="#games">Games page</a>. A puzzle record only counts against times with the same settings: pieces, shape, easy or hard, and picture help. If you turn on more help partway, the easier setting counts.</p>${board(rec)}${per.map(([p, l]) => `<section class="rec"><img src="${esc(p.thumb)}" alt=""><div><h2>${esc(p.title)}</h2><ul class="feed">${l.map(s => `<li><div><b>${fmt(s.secs)}</b> ${esc(s.byName)}<small>${describe(s)}, ${day(s.at)}</small></div><a class="btn" href="${dare(s)}">Beat it</a></li>`).join('')}</ul></div></section>`).join('') || '<p class="wait">No times yet. Solve a puzzle and the first record is yours.</p>'}`;
+  view.innerHTML = `<h1>Puzzle records</h1><p class="lede">Looking for game scores? They are on the <a href="#games">Games page</a>. A puzzle record only counts against times with the same settings: pieces, shape, easy or hard, and picture help. If you turn on more help partway, the easier setting counts.</p>${board(rec)}${Together.records(teamKit)}${per.map(([p, l]) => `<section class="rec"><img src="${esc(p.thumb)}" alt=""><div><h2>${esc(p.title)}</h2><ul class="feed">${l.map(s => `<li><div><b>${fmt(s.secs)}</b> ${esc(s.byName)}<small>${describe(s)}, ${day(s.at)}</small></div><a class="btn" href="${dare(s)}">Beat it</a></li>`).join('')}</ul></div></section>`).join('') || '<p class="wait">No times yet. Solve a puzzle and the first record is yours.</p>'}`;
 }
 
 /* the shelf */
 function shelf() {
   const { puzzles, solves } = data, rec = records();
-  view.innerHTML = `<div class="head"><div><h1>Pick a picture and piece it together</h1><p class="lede">${puzzles.length ? 'Newest pictures first. Every finish is timed and goes up against the family.' : 'The shelf is empty. Add the first picture.'}</p></div><a class="btn go" href="#add">Add a picture</a></div><div class="shelf">${puzzles.map(p => {
+  view.innerHTML = `<div class="head"><div><h1>Pick a picture and piece it together</h1><p class="lede">${puzzles.length ? 'Newest pictures first. Every finish is timed and goes up against the family.' : 'The shelf is empty. Add the first picture.'}</p></div><a class="btn go" href="#add">Add a picture</a></div>${Together.shelf(teamKit)}<div class="shelf">${puzzles.map(p => {
     const l = solves.filter(s => s.puzzle === p.id), b = best([...rec.values()].filter(s => s.puzzle === p.id));
     return `<article class="pz"><a href="#p-${esc(p.id)}"><img src="${esc(p.thumb)}" alt="" loading="lazy"><h3>${esc(p.title)}</h3></a>${p.clip ? '<p class="moving">Moving puzzle: every piece keeps playing</p>' : ''}${p.note ? `<p>${esc(p.note)}</p>` : ''}<p>From ${esc(p.byName)}, ${day(p.at)}</p><p class="best">${b ? `Time to beat: ${esc(b.byName)}, ${fmt(b.secs)}<br><small>${describe(b)}${l.length > 1 ? `. Solved ${l.length} times` : ''}</small>` : 'Nobody has solved it yet'}</p>${p.clip ? `<div class="acts"><a class="btn quiet" href="${esc(p.youtube)}" target="_blank" rel="noopener">Watch the full flight</a></div>` : p.by === me.id || manager() ? `<div class="acts"><a class="btn quiet" href="#edit-${esc(p.id)}">Edit</a><button class="btn quiet" data-del="${esc(p.id)}">Remove</button></div>` : ''}</article>` }).join('')}</div>`;
+  for (const b of view.querySelectorAll('[data-away]')) twice(b, 'Tap again to put away for everyone', async () => { await store.removeTable(b.dataset.away); await loadTables(); shelf() });
   for (const b of view.querySelectorAll('[data-del]')) twice(b, 'Tap again to remove for everyone', async () => { await store.remove(b.dataset.del); await refresh(); route() });
 }
 function board(rec) {
@@ -181,6 +182,8 @@ async function play(h) {
   if (my !== opening || location.hash.slice(1) !== h) return;
   $('toast').hidden = true; $('site').hidden = true; $('player').hidden = false;
   Player.open(p, url, {
+    tables: () => Together.open(teamKit).filter(d => d.puzzle === id),
+    team: async t => { const tid = await store.createTable({ ...t, puzzle: id, grp: {}, hold: {}, crew: {}, rev: 0, last: 0, work: 0, done: 0 }); await loadTables(); newTable = tid; if (my === opening) location.hash = 't-' + tid },
     dare: n ? { n, s, r: r === '1', h: help_ } : null, describe, exit: () => { location.hash = 'puzzles' }, share: o => share(p, o),
     times: o => { const k = key({ ...o, puzzle: id }), m = new Map(); for (const x of data.solves) if (key(x) === k && !(m.has(x.by) && m.get(x.by).secs <= x.secs)) m.set(x.by, { name: x.byName, secs: x.secs }); return [...m.values()].sort((a, b) => a.secs - b.secs).slice(0, 5) },
     solved: o => { const row = { puzzle: id, ...o, by: me.id, byName: me.name, at: Date.now() }, old = records().get(key(row));
@@ -188,6 +191,23 @@ async function play(h) {
       store.solve({ puzzle: id, ...o }).catch(e => { console.error(e); data.solves = data.solves.filter(x => x !== row); toast('Your time could not be saved. Check your connection.') });
       return !old ? 'First time with these settings, so the record is yours!' : row.secs < old.secs ? `New family record! The old one was ${fmt(old.secs)}, by ${old.byName}.` : `The time to beat is ${fmt(old.secs)}, by ${old.byName}.` }
   });
+}
+/* a shared table: links look like #t-<id> */
+const teamKit = { esc, fmt, describe, manager: () => manager(), when: t => when(t), puzzle: id => data.puzzles.find(p => p.id === id), get me() { return me }, get tables() { return tables } };
+async function loadTables() { try { const l = await store.tables(), sum = x => x.map(d => d.id + d.rev + '/' + d.done).join(), ch = sum(l) !== sum(tables); tables = l; return ch } catch (e) { console.error(e); return false } }
+let newTable = '';
+const inviteTo = async d => { const p = teamKit.puzzle(d.puzzle), url = location.href.split('#')[0] + '#t-' + d.id, text = `Come help with "${p.title}" on Stuart Memories. ${d.pieces} pieces, and I could use a hand.`;
+  if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ title: 'Stuart Memories', text, url }); return } catch (e) { if (e && e.name === 'AbortError') return } }
+  try { await navigator.clipboard.writeText(text + ' ' + url); toast('Invitation copied. Paste it into a message.') } catch (e) { toast(url) } };
+async function team(h) {
+  const id = h.slice(2), my = ++opening; Player.close(); toast('Opening the shared table…'); let d, url, p;
+  try { d = await store.table(id); p = d && teamKit.puzzle(d.puzzle); if (d && !p) { await refresh(); p = teamKit.puzzle(d.puzzle) } if (p) url = p.clip || await store.image(p.id) } catch (e) { if (my === opening) { toast(why(e)); location.hash = 'puzzles' } return }
+  if (my !== opening || location.hash.slice(1) !== h) return;
+  if (!p) { location.hash = 'puzzles'; toast('That shared puzzle was put away.'); return }
+  $('toast').hidden = true; $('site').hidden = true; $('player').hidden = false;
+  const T = Together.sit({ store, me, d, change: () => Player.sync(), fail: w => { if (w === 'move') Player.tip('That move could not be saved. Check your connection.'); else if (my === opening) { toast(w === 'gone' ? 'That shared puzzle was put away.' : 'The connection to the table was lost. Open it again to keep going.'); location.hash = 'puzzles' } } });
+  Player.join(p, url, T, { describe, exit: () => { location.hash = 'puzzles' }, invite: inviteTo, brag: t => { draft = t; location.hash = 'board' } });
+  if (newTable === id) { newTable = ''; toast('Your table is open to the whole family. Tap Invite to send someone the link.') }
 }
 const inOwners = () => me.role === 'owner' || (me.groups || []).includes('owners');
 const lakeKit = { $, view, esc, toast, twice, busy, get me() { return me }, get store() { return store }, get stays() { return stays }, reload: loadStays };
@@ -199,16 +219,17 @@ Install.onchange(done => { if (done) toast('Installed. Look for the lake and pin
 const gamesKit = { $, view, esc, toast, when: t => when(t), get me() { return me }, get store() { return store }, get scores() { return scores }, reload: loadScores, brag: t => { draft = t; location.hash = 'board' } };
 /* high scores; says whether anything changed. A hiccup here never blocks the rest of the site. */
 async function loadScores() { try { const l = await store.scores(Games.periods()), sum = x => x.map(s => s.id + s.score + '/' + s.plays).sort().join(), ch = sum(l) !== sum(scores); scores = l; return ch } catch (e) { console.error(e); return false } }
-async function refresh() { [data] = await Promise.all([store.load(), loadStays(), loadDates(), loadScores()]); data.puzzles = [...CLIPS, ...data.puzzles].sort((a, b) => b.at - a.at) }
+async function refresh() { [data] = await Promise.all([store.load(), loadStays(), loadDates(), loadScores(), loadTables()]); data.puzzles = [...CLIPS, ...data.puzzles].sort((a, b) => b.at - a.at) }
 function route() {
   if (!me) return; const h = location.hash.slice(1);
   if (h.startsWith('g-')) { opening++; Player.close(); $('player').hidden = true; return Games.play(gamesKit, h) }
   Games.close();
   if (h.startsWith('p-')) return play(h);
+  if (h.startsWith('t-')) return team(h);
   opening++; if (!$('player').hidden) { Player.close(); $('player').hidden = true; $('site').hidden = false }
   $('nav').hidden = false; for (const a of $('nav').querySelectorAll('a')) if (a.dataset.s === (['board', 'people', 'records', 'lake', 'birthdays', 'games', 'install'].includes(h) ? h : h ? 'puzzles' : 'home')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); fresh(); $('navLake').hidden = !inOwners(); menu(false); $('more').classList.toggle('here', ['people', 'lake', 'birthdays', 'install'].includes(h)); $('navInst').hidden = Install.inside(); $('navInst').textContent = Install.label; $('out').hidden = store.demo;
   if (h === 'add') add(); else if (h.startsWith('edit-')) edit(h.slice(5)); else if (h === 'board') board2(); else if (h === 'records') recordsPage(); else if (h === 'games') Games.page(gamesKit); else if (h === 'install') Install.page(instKit); else if (h === 'birthdays') Dates.page(datesKit); else if (h === 'lake') { if (inOwners()) Lake.page(lakeKit); else { location.hash = ''; return } } else if (!h) home(); else if (h === 'people') people(); else shelf();
-  scrollTo(0, 0);
+  scrollTo(0, 0); if (!h || h === 'puzzles' || h === 'records') loadTables().then(ch => { if (ch && location.hash.slice(1) === h) h === 'puzzles' ? shelf() : h ? recordsPage() : home() });
 }
 function menu(on) { $('menu').hidden = !on; $('more').setAttribute('aria-expanded', String(on)) }
 $('more').onclick = () => menu($('menu').hidden);
@@ -228,7 +249,7 @@ $('out').onclick = () => store.signOut();
   $('demo').hidden = !store.demo; $('bDlPhoto').hidden = $('bDlKeep').hidden = store.demo;
   store.start(async s => {
     if (s.state === 'in') { me = s.me; try { await refresh(); if (stopPosts) stopPosts(); route(); stopPosts = store.watchPosts(l => { posts = l; drawPosts(); news(); fresh() }, e => { console.error(e); if ($('posts')) $('posts').textContent = 'The messages could not load. Reload the page.' }) } catch (e) { console.error(e); view.innerHTML = '<h1>The shelf could not load</h1><p class="lede">Check your connection and reload the page.</p>' } return }
-    if (stopPosts) { stopPosts(); stopPosts = null } posts = []; draft = repDraft = openRep = editing = editDraft = ''; me = null; stays = []; dates = []; scores = []; $('nav').hidden = true; Games.close(); Player.close(); $('player').hidden = true; $('site').hidden = false;
+    if (stopPosts) { stopPosts(); stopPosts = null } posts = []; draft = repDraft = openRep = editing = editDraft = ''; me = null; stays = []; dates = []; scores = []; tables = []; $('nav').hidden = true; Games.close(); Player.close(); $('player').hidden = true; $('site').hidden = false;
     if (s.state === 'out') signIn(s.error); else if (s.state === 'confirm') confirmEmail(s); else if (s.state === 'denied') denied(s.email); else view.innerHTML = '<h1>Could not sign you in</h1><p class="lede">Check your connection and reload the page.</p>';
   });
 })();

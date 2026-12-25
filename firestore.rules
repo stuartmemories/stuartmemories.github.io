@@ -117,6 +117,32 @@ service cloud.firestore {
           && short(d.byName, 40) && short(d.get('beat', ''), 40) && short(d.get('beatId', ''), 130) && d.get('beatAt', 0) is int;
       }
     }
+    // Puzzles worked on together. Anyone in the family can move pieces until it is finished.
+    // Each person can only change their own seat (crew) and what they themselves are holding (hold).
+    match /tables/{id} {
+      allow read: if member();
+      allow create: if member() && request.resource.data.by == request.auth.uid && table()
+        && request.resource.data.rev == 0 && request.resource.data.done == 0
+        && request.resource.data.work == 0 && request.resource.data.last == 0
+        && request.resource.data.crew.size() == 0 && request.resource.data.hold.size() == 0;
+      allow update: if member() && resource.data.done == 0 && table()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pos', 'grp', 'hold', 'crew', 'rev', 'last', 'work', 'done', 'help'])
+        && request.resource.data.rev >= resource.data.rev && request.resource.data.rev <= resource.data.rev + 1
+        && request.resource.data.work >= resource.data.work && request.resource.data.work <= resource.data.work + 60000
+        && request.resource.data.pos.size() <= resource.data.pos.size()
+        && request.resource.data.crew.diff(resource.data.crew).affectedKeys().hasOnly([request.auth.uid])
+        && request.resource.data.hold.diff(resource.data.hold).affectedKeys().hasOnly([request.auth.uid]);
+      allow delete: if member() && (resource.data.by == request.auth.uid || admin());
+      function table() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['puzzle', 'by', 'byName', 'at', 'seed', 'set', 'pieces', 'shape', 'rotate', 'help', 'pos', 'grp', 'hold', 'crew', 'rev', 'last', 'work', 'done'])
+          && short(d.puzzle, 60) && short(d.byName, 40) && d.at is int && d.seed is int && d.set is int
+          && d.pieces is int && d.pieces <= 400 && d.shape in ['jigsaw', 'rect', 'square'] && d.rotate is bool && d.help in ['hint', 'lid', 'none']
+          && d.pos is map && d.pos.size() <= 400 && d.grp is map && d.grp.size() <= 400
+          && d.hold is map && d.crew is map && d.crew.size() <= 100
+          && d.rev is int && d.last is int && d.work is int && d.done is int;
+      }
+    }
     match /posts/{id} {
       allow read: if member();
       allow create: if member() && request.resource.data.by == request.auth.uid

@@ -13,7 +13,7 @@ window.makeStore = async function (cfg) {
       { id: 's1', text: 'Who has old pictures from the dock? Post them and I will try every one.', by: 'a', byName: 'Player A', at: now - 2 * day, parent: '' },
       { id: 's2', text: 'I have a whole shoebox. Give me a week to scan them.', by: 'b', byName: 'Player B', at: now - 1.8 * day, parent: 's1' },
       { id: 's3', text: 'The cookies puzzle made me hungry.', by: 'c', byName: 'Player C', at: now - .2 * day, parent: '' }], tell = () => {};
-    let groups = [];
+    let groups = []; const tabs = {}, seats = {};
     const iso = n => { const d = new Date(now + n * day); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-') };
     const St = (id, who, a, b, kind, note) => ({ id, who, from: iso(a), to: iso(b), kind, note, by: id, byName: who, at: now });
     const Dt = (id, name, n, year, kind) => { const d = new Date(now + n * day); return { id, name, month: d.getMonth() + 1, day: d.getDate(), year, kind, by: id, byName: 'Sample', at: now } };
@@ -44,6 +44,11 @@ window.makeStore = async function (cfg) {
       async removeStay(id) { stays = stays.filter(s => s.id !== id) },
       async scores() { return scores.slice() },
       async saveScore({ game, score, periods, beat }) { for (const period of periods) { const id = game + '_me_' + period, o = scores.find(s => s.id === id); scores = scores.filter(s => s.id !== id); scores.push({ ...o, id, game, period, by: 'me', byName: me.name, plays: (o ? o.plays : 0) + 1, score: Math.max(score, o ? o.score : 0), at: !o || score > o.score ? Date.now() : o.at, ...(period === 'all' && beat) }) } },
+      async tables() { return Object.values(tabs) }, async table(id) { return tabs[id] || null },
+      async createTable(t) { const id = 't' + Date.now(); tabs[id] = { ...t, id, by: me.id, byName: me.name, at: Date.now() }; return id },
+      watchTable(id, cb) { seats[id] = cb; if (tabs[id]) cb(tabs[id]); return () => { delete seats[id] } },
+      async changeTable(id, fn) { const p = fn(tabs[id]); if (p) await this.patchTable(id, p); return tabs[id] },
+      async patchTable(id, p) { if (tabs[id]) { tabs[id] = Together.patched(tabs[id], p); if (seats[id]) seats[id](tabs[id]) } }, async removeTable(id) { delete tabs[id] },
       async groups() { return groups.slice() }, async saveGroups(l) { groups = l.slice() },
       async setGroups(e, g) { members.find(m => m.email === e).groups = g },
       async roster() { return members.map(({ name, role }) => ({ name, role })) },
@@ -56,6 +61,7 @@ window.makeStore = async function (cfg) {
   if (window.STUART_TEST) window.STUART_TEST({ U, F, auth, db });
   let me = null;
   const col = n => F.collection(db, n), ref = (n, id) => F.doc(db, n, id), rows = s => s.docs.map(d => ({ ...d.data(), id: d.id }));
+  const gone = p => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v === undefined ? F.deleteField() : v]));
   const KEY = 'stuart-email', mem = { get() { try { return localStorage.getItem(KEY) } catch (e) { return null } }, set(v) { try { v ? localStorage.setItem(KEY, v) : localStorage.removeItem(KEY) } catch (e) {} } };
   return {
     demo: false,
@@ -118,6 +124,14 @@ window.makeStore = async function (cfg) {
         if (!o) t.set(r, { game, period: periods[i], score, plays: 1, by: me.id, byName: me.name, at, ...b });
         else if (periods[i][0] !== 'd') t.update(r, { plays: o.plays + 1, ...(top ? { score, at, byName: me.name, ...b } : {}) }) });
     }),
+    // puzzles worked on together: one document per table, watched live. In a patch, undefined means remove.
+    async tables() { const q = (...x) => F.getDocs(F.query(col('tables'), ...x)), [a, b] = await Promise.all([q(F.where('done', '==', 0), F.limit(12)), q(F.where('done', '>', 0), F.orderBy('done', 'desc'), F.limit(40))]); return [...rows(a), ...rows(b)] },
+    async table(id) { const d = await F.getDoc(ref('tables', id)); return d.exists() ? { ...d.data(), id } : null },
+    createTable: async t => (await F.addDoc(col('tables'), { ...t, by: me.id, byName: me.name, at: Date.now() })).id,
+    watchTable: (id, cb, err) => F.onSnapshot(ref('tables', id), d => cb(d.exists() ? { ...d.data(), id } : null), err),
+    changeTable: (id, fn) => F.runTransaction(db, async t => { const s = await t.get(ref('tables', id)); if (!s.exists()) return null; const d = { ...s.data(), id }, p = fn(d); if (p) t.update(ref('tables', id), gone(p)); return p ? Together.patched(d, p) : d }, { maxAttempts: 12 }),
+    patchTable: (id, p) => F.updateDoc(ref('tables', id), gone(p)),
+    removeTable: id => F.deleteDoc(ref('tables', id)),
     // names of the extra groups; only the owner can read or change them
     async groups() { const d = await F.getDoc(ref('site', 'groups')); return d.exists() ? d.data().list : [] },
     saveGroups: l => F.setDoc(ref('site', 'groups'), { list: l }),

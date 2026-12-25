@@ -22,3 +22,7 @@ Short clips are listed in `clips.js`, with the files in `clips/`. Unlike family 
 ## Games
 
 `arcade.js` holds the solo games, `games.js` the Games page, high scores and the screen that runs them. To add a game, add an object with the same fields to the list at the end of `arcade.js`; scores need no change to the rules.
+
+## Puzzles together
+
+`together.js` holds the shared tables: one document in `tables` per puzzle in progress, changed in transactions and watched live. `player.js` draws them on the same board as solo puzzles.
