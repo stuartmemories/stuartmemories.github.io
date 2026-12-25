@@ -48,7 +48,8 @@ function home() {
   <section><h2>Latest messages</h2><div id="news"></div><p><a href="#board">Open the message board</a></p></section></div>`;
   news(); Dates.wire(datesKit);
 }
-function news() { const n = $('news'); if (!n) return; const l = posts.slice().sort((a, b) => b.at - a.at).slice(0, 3); n.innerHTML = l.length ? `<ul class="feed">${l.map(p => `<li><div><b>${esc(p.byName)}</b> <span class="clip">${esc(p.text)}</span><small>${when(p.at)}</small></div></li>`).join('')}</ul>` : '<p class="wait">No messages yet. Say hello.</p>' }
+function news() { const n = $('news'); if (!n) return; const top = lastPin(posts), l = [top, ...posts.filter(p => p !== top).sort((a, b) => b.at - a.at)].filter(Boolean).slice(0, 3); n.innerHTML = l.length ? `<ul class="feed">${l.map(p => `<li><div><b>${esc(p.byName)}</b> <span class="clip">${esc(p.text)}</span><small>${p.pinned ? 'Pinned, ' : ''}${when(p.at)}</small></div></li>`).join('')}</ul>` : '<p class="wait">No messages yet. Say hello.</p>' }
+const lastPin = l => l.filter(p => p.pinned).sort((a, b) => b.pinned - a.pinned)[0]; /* the newest pin */
 
 /* the records page */
 function recordsPage() {
@@ -86,10 +87,11 @@ function board2() {
 function drawPosts() {
   const box = $('posts'); if (!box) return;
   const typing = document.activeElement && document.activeElement.id === 'rt', ids = new Set(posts.map(p => p.id)), kids = id => posts.filter(p => p.parent === id).sort((a, b) => a.at - b.at);
-  const last = p => Math.max(p.at, ...kids(p.id).map(k => k.at)), tops = posts.filter(p => !p.parent || !ids.has(p.parent)).sort((a, b) => last(b) - last(a));
-  const one = (p, top) => `<div><p class="who">${esc(p.byName)}<span>${when(p.at)}</span></p><p class="said">${esc(p.text)}</p><div class="acts">${top ? `<button class="btn quiet" data-rep="${esc(p.id)}">Reply</button>` : ''}${p.by === me.id || manager() ? `<button class="btn quiet" data-rm="${esc(p.id)}">Delete</button>` : ''}</div></div>`;
-  box.innerHTML = tops.map(p => { const k = kids(p.id); return `<article class="post">${one(p, true)}${k.length ? `<div class="reps">${k.map(x => one(x)).join('')}</div>` : ''}${openRep === p.id ? '<form id="rf"><textarea id="rt" maxlength="2000" aria-label="Your reply" required></textarea><div class="seg"><button class="btn go" id="rs">Post reply</button><button type="button" class="btn" id="rc">Cancel</button></div></form>' : ''}</article>` }).join('') || '<p class="wait">No messages yet. Say hello.</p>';
+  const last = p => Math.max(p.at, ...kids(p.id).map(k => k.at)), tops = posts.filter(p => !p.parent || !ids.has(p.parent)).sort((a, b) => (b.pinned || 0) - (a.pinned || 0) || last(b) - last(a));
+  const one = (p, top) => `<div>${p.pinned ? '<p class="pin">Pinned</p>' : ''}<p class="who">${esc(p.byName)}<span>${when(p.at)}</span></p><p class="said">${esc(p.text)}</p><div class="acts">${top ? `<button class="btn quiet" data-rep="${esc(p.id)}">Reply</button>` : ''}${top && !p.parent && manager() ? `<button class="btn quiet" data-pin="${esc(p.id)}">${p.pinned ? 'Unpin' : 'Pin to top'}</button>` : ''}${p.by === me.id || manager() ? `<button class="btn quiet" data-rm="${esc(p.id)}">Delete</button>` : ''}</div></div>`;
+  box.innerHTML = tops.map(p => { const k = kids(p.id); return `<article class="post${p.pinned ? ' pinned' : ''}">${one(p, true)}${k.length ? `<div class="reps">${k.map(x => one(x)).join('')}</div>` : ''}${openRep === p.id ? '<form id="rf"><textarea id="rt" maxlength="2000" aria-label="Your reply" required></textarea><div class="seg"><button class="btn go" id="rs">Post reply</button><button type="button" class="btn" id="rc">Cancel</button></div></form>' : ''}</article>` }).join('') || '<p class="wait">No messages yet. Say hello.</p>';
   for (const b of box.querySelectorAll('[data-rep]')) b.onclick = () => { openRep = b.dataset.rep; repDraft = ''; drawPosts(); $('rt').focus() };
+  for (const b of box.querySelectorAll('[data-pin]')) b.onclick = () => busy(b, async () => { const on = !(posts.find(p => p.id === b.dataset.pin) || {}).pinned; await store.pin(b.dataset.pin, on); toast(on ? 'Pinned to the top for everyone' : 'No longer pinned') });
   for (const b of box.querySelectorAll('[data-rm]')) twice(b, 'Tap again to delete', async () => { for (const k of kids(b.dataset.rm).filter(k => k.by === me.id || manager())) await store.removePost(k.id); await store.removePost(b.dataset.rm) });
   if ($('rf')) { $('rt').value = repDraft; if (typing) $('rt').focus(); $('rt').oninput = e => { repDraft = e.target.value }; $('rc').onclick = () => { openRep = ''; drawPosts() };
     $('rf').onsubmit = e => { e.preventDefault(); const t = $('rt').value.trim(), to = openRep; if (t) busy($('rs'), async () => { await store.post(t, to); openRep = repDraft = ''; drawPosts() }) } }

@@ -102,6 +102,10 @@ service cloud.firestore {
         && short(request.resource.data.text, 2000) && request.resource.data.text.size() > 0
         && short(request.resource.data.parent, 60) && short(request.resource.data.byName, 40)
         && request.resource.data.at is int;
+      // Managers can pin a message to the top, or unpin it. Nobody can change what a message says.
+      allow update: if admin() && resource.data.parent == ''
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pinned'])
+        && request.resource.data.pinned is int;
       allow delete: if member() && (resource.data.by == request.auth.uid || admin());
     }
     match /solves/{id} {
