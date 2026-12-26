@@ -83,7 +83,7 @@ view.addEventListener('mousedown', e => { if (e.target.closest('.emo')) e.preven
 view.addEventListener('click', e => {
   const t = e.target.closest('[data-emo]'), p = e.target.closest('[data-e1]');
   if (t) { emoOpen = emoOpen === t.dataset.emo ? '' : t.dataset.emo; for (const b of view.querySelectorAll('[data-emo]')) { const on = b.dataset.emo === emoOpen; b.setAttribute('aria-expanded', String(on)); b.nextElementSibling.hidden = !on } }
-  if (p) { const box = $(p.closest('.emos').dataset.for), c = p.dataset.e1; if (box.value.length - (box.selectionEnd - box.selectionStart) + c.length > 2000) return toast('That message is as long as it can be.'); box.setRangeText(c, box.selectionStart, box.selectionEnd, 'end'); box.dispatchEvent(new Event('input')) }
+  if (p) { const box = $(p.closest('.emos').dataset.for), c = p.dataset.e1; if (box.value.length - (box.selectionEnd - box.selectionStart) + c.length > (box.maxLength > 0 ? box.maxLength : 2000)) return toast('That message is as long as it can be.'); box.setRangeText(c, box.selectionStart, box.selectionEnd, 'end'); box.dispatchEvent(new Event('input')) }
 });
 
 /* message board: messages with one level of replies */
@@ -122,7 +122,7 @@ function drawPosts() {
 const MAX = 900000;
 const toBlob = (c, q) => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(Error('blob')), 'image/jpeg', q));
 function scaled(im, side) { const k = Math.min(1, side / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k)); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); return c }
-async function shrink(im) { for (const side of [2400, 2000, 1600, 1200]) { const c = scaled(im, side); for (const q of [.88, .8, .7]) { const b = await toBlob(c, q); if (b.size <= MAX) return b } } throw { say: 'That picture is too detailed to shrink enough. Try a different one.' } }
+async function shrink(im, sides = [2400, 2000, 1600, 1200], cap = MAX) { for (const side of sides) { const c = scaled(im, side); for (const q of [.88, .8, .7]) { const b = await toBlob(c, q); if (b.size <= cap) return b } } throw { say: 'That picture is too detailed to shrink enough. Try a different one.' } }
 function thumb(im, sides = [640, 480, 320], cap = 115000) { for (const side of sides) for (const q of [.78, .6]) { const u = scaled(im, side).toDataURL('image/jpeg', q); if (u.length < cap) return u } throw { say: 'That picture did not work. Try a different one.' } }
 function add() {
   let im = null, pieces = 48;
@@ -249,7 +249,7 @@ const lakeKit = { $, view, esc, toast, twice, busy, get me() { return me }, get 
 const datesKit = { $, view, esc, toast, twice, busy, get me() { return me }, get store() { return store }, get dates() { return dates }, manager: () => manager(), reload: loadDates, wish: t => { drafts.board = t; location.hash = 'board' } };
 async function loadDates() { try { dates = await store.dates() } catch (e) { console.error(e); dates = [] } }
 async function loadStays() { stays = []; if (inOwners()) try { stays = await store.stays() } catch (e) { console.error(e); if (e.code !== 'permission-denied') throw e } }
-const cookKit = { $, view, esc, toast, twice, busy, day, thumb: (...a) => thumb(...a), shrink: im => shrink(im), get me() { return me }, get store() { return store }, manager: () => manager() };
+const cookKit = { $, view, esc, toast, twice, busy, day, thumb: (...a) => thumb(...a), shrink: (...a) => shrink(...a), emoji: id => emoji(id), when: t => when(t), get me() { return me }, get store() { return store }, manager: () => manager() };
 const instKit = { $, view, toast };
 Install.onchange(done => { if (done) toast('Installed. Look for the lake and pines icon.'); if (me && location.hash === '#install') Install.page(instKit) });
 const gamesKit = { $, view, esc, toast, when: t => when(t), get me() { return me }, get store() { return store }, get scores() { return scores }, reload: loadScores, brag: t => { drafts.board = t; location.hash = 'board' } };
@@ -263,8 +263,8 @@ function route() {
   if (h.startsWith('p-')) return play(h);
   if (h.startsWith('t-')) return team(h);
   Recipes.leave(); opening++; if (!$('player').hidden) { Player.close(); $('player').hidden = true; $('site').hidden = false }
-  $('nav').hidden = false; for (const a of $('nav').querySelectorAll('a')) if (a.dataset.s === (['board', 'owners', 'people', 'records', 'lake', 'birthdays', 'games', 'install'].includes(h) ? h : /^recipe(s$|-)/.test(h) ? 'recipes' : h ? 'puzzles' : 'home')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); fresh(); $('navLake').hidden = $('navOwn').hidden = !inOwners(); menu(false); $('more').classList.toggle('here', ['people', 'lake', 'owners', 'birthdays', 'install'].includes(h)); $('more').classList.toggle('recipes', /^recipe(s$|-)/.test(h)); $('navInst').hidden = Install.inside(); $('navInst').textContent = Install.label; $('out').hidden = store.demo;
-  if (h === 'add') add(); else if (h.startsWith('edit-')) edit(h.slice(5)); else if (h === 'board') board2(); else if (h === 'owners') { if (inOwners()) board2(); else { location.hash = ''; return } } else if (h === 'records') recordsPage(); else if (h === 'games') Games.page(gamesKit); else if (/^recipe(s$|-)/.test(h)) Recipes.page(cookKit, h); else if (h === 'install') Install.page(instKit); else if (h === 'birthdays') Dates.page(datesKit); else if (h === 'lake') { if (inOwners()) Lake.page(lakeKit); else { location.hash = ''; return } } else if (!h) home(); else if (h === 'people') people(); else shelf();
+  $('nav').hidden = false; for (const a of $('nav').querySelectorAll('a')) if (a.dataset.s === (['board', 'owners', 'people', 'records', 'lake', 'birthdays', 'games', 'install'].includes(h) ? h : /^(recipe(s$|-)|shopping$|cookbook$)/.test(h) ? 'recipes' : h ? 'puzzles' : 'home')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); fresh(); $('navLake').hidden = $('navOwn').hidden = !inOwners(); menu(false); $('more').classList.toggle('here', ['people', 'lake', 'owners', 'birthdays', 'install'].includes(h)); $('more').classList.toggle('recipes', /^(recipe(s$|-)|shopping$|cookbook$)/.test(h)); $('navInst').hidden = Install.inside(); $('navInst').textContent = Install.label; $('out').hidden = store.demo;
+  if (h === 'add') add(); else if (h.startsWith('edit-')) edit(h.slice(5)); else if (h === 'board') board2(); else if (h === 'owners') { if (inOwners()) board2(); else { location.hash = ''; return } } else if (h === 'records') recordsPage(); else if (h === 'games') Games.page(gamesKit); else if (/^(recipe(s$|-)|shopping$|cookbook$)/.test(h)) Recipes.page(cookKit, h); else if (h === 'install') Install.page(instKit); else if (h === 'birthdays') Dates.page(datesKit); else if (h === 'lake') { if (inOwners()) Lake.page(lakeKit); else { location.hash = ''; return } } else if (!h) home(); else if (h === 'people') people(); else shelf();
   scrollTo(0, 0); if (!h || h === 'puzzles' || h === 'records') loadTables().then(ch => { if (ch && location.hash.slice(1) === h) h === 'puzzles' ? shelf() : h ? recordsPage() : home() });
 }
 function menu(on) { $('menu').hidden = !on; $('more').setAttribute('aria-expanded', String(on)) }

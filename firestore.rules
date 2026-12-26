@@ -196,7 +196,7 @@ service cloud.firestore {
         && request.resource.data.hearts is map && request.resource.data.hearts.size() == 0;
       allow update: if member() && recipe() && (resource.data.by == request.auth.uid || admin())
         && request.resource.data.edited is int
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'cook', 'cat', 'makes', 'time', 'items', 'steps', 'note', 'stamps', 'thumb', 'pic', 'edited']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'cook', 'cat', 'makes', 'time', 'items', 'steps', 'note', 'stamps', 'thumb', 'pic', 'hands', 'edited']);
       allow update: if member() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hearts'])
         && request.resource.data.hearts is map
         && request.resource.data.hearts.diff(resource.data.hearts).affectedKeys().hasOnly([request.auth.uid])
@@ -204,12 +204,34 @@ service cloud.firestore {
       allow delete: if member() && (resource.data.by == request.auth.uid || admin());
       function recipe() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['title', 'cook', 'cat', 'makes', 'time', 'items', 'steps', 'note', 'stamps', 'thumb', 'pic', 'edited', 'hearts', 'by', 'byName', 'at'])
+        return d.keys().hasOnly(['title', 'cook', 'cat', 'makes', 'time', 'items', 'steps', 'note', 'stamps', 'thumb', 'pic', 'hands', 'edited', 'hearts', 'by', 'byName', 'at'])
           && short(d.title, 80) && d.title.size() > 0 && short(d.cook, 40) && short(d.cat, 40) && short(d.makes, 40) && short(d.time, 40)
-          && short(d.items, 4000) && d.items.size() > 0 && short(d.steps, 8000) && d.steps.size() > 0 && short(d.note, 2000)
+          && short(d.items, 4000) && short(d.steps, 8000) && short(d.note, 2000)
+          // a photo of the original handwritten card can stand in until someone types it up
+          && d.get('hands', []) is list && d.get('hands', []).size() <= 2
+          && ((d.items.size() > 0 && d.steps.size() > 0) || d.get('hands', []).size() > 0)
           && d.stamps is list && d.stamps.size() <= 3 && short(d.pic, 60)
           && short(d.thumb, 60000) && (d.thumb == '' || d.thumb.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]*'));
       }
+    }
+    // "I made this": a photo, a few words, or both, on a recipe.
+    match /made/{id} {
+      allow read: if member();
+      allow create: if member() && request.resource.data.by == request.auth.uid
+        && request.resource.data.keys().hasOnly(['recipe', 'text', 'thumb', 'pic', 'by', 'byName', 'at'])
+        && short(request.resource.data.recipe, 60) && exists(/databases/$(db)/documents/recipes/$(request.resource.data.recipe))
+        && short(request.resource.data.text, 500) && (request.resource.data.text.size() > 0 || request.resource.data.pic != '')
+        && short(request.resource.data.pic, 60) && short(request.resource.data.byName, 40) && request.resource.data.at is int
+        && short(request.resource.data.thumb, 60000)
+        && (request.resource.data.thumb == '' || request.resource.data.thumb.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]*'));
+      allow delete: if member() && (resource.data.by == request.auth.uid || admin());
+    }
+    // Each person's shopping list. Only they can see or change it.
+    match /lists/{id} {
+      allow get: if member() && id == request.auth.uid;
+      allow create, update: if member() && id == request.auth.uid
+        && request.resource.data.keys().hasOnly(['at', 'state']) && request.resource.data.at is int
+        && short(request.resource.data.state, 60000);
     }
     match /solves/{id} {
       allow read: if member();
