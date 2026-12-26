@@ -174,7 +174,7 @@
   const wall = (c, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#3d5288'); g.addColorStop(1, '#1b2747'); c.fillStyle = g; c.fillRect(0, 0, 400, h); c.strokeStyle = 'rgba(255,255,255,.045)'; c.lineWidth = 2; for (let x = 40; x < 400; x += 40) line(c, x, 0, x, h) };
   const logic = {
     id: 'logic', name: 'Loony Logic', blurb: 'Six hands-on brain teasers: cut ropes, make things fit, outsmart gears.', W: 400, H: 600, bg: ['#3d5288', '#1b2747'],
-    levels: [{ id: 'logiceasy', label: 'easy', s: 'Easy', d: 0 }, { id: 'logicmedium', label: 'medium', s: 'Medium', d: 1 }, { id: 'logichard', label: 'hard', s: 'Hard', d: 2 }], start: 0, levelAsk: 'How hard?',
+    levels: [{ id: 'logiceasy', label: 'easy', s: 'Easy', more: 'six simpler puzzles', d: 0 }, { id: 'logicmedium', label: 'medium', s: 'Medium', more: 'six trickier puzzles', d: 1 }, { id: 'logichard', label: 'hard', s: 'Hard', more: 'six tough puzzles', d: 2 }], start: 0, levelAsk: 'How hard?', help: ['skip', 'skips'],
     how: ['Six different puzzles. Read the line at the top, then touch things and try them.', 'Each one is worth 100, plus up to 50 for speed. A wrong answer costs 25 and you can try again.', 'Stuck? Skip shows you the answer. This is not a real IQ test, so brag responsibly.'],
     make(api) {
       const d = api.level.d, order = ['ropes', 'fit', ...mixUp(api.rng('order'), ['balance', 'gears', 'lanterns', 'beam'])], res = []; let k = 0, p, t = 0, wrong = 0, wait = 0, mode = 'play', spot = -1, ended = false; const load = () => { p = KINDS[order[k]](d, api.rng(order[k] + d)); t = 0; wrong = 0; wait = 0; mode = 'play'; spot = -1 }; load();
@@ -193,6 +193,7 @@
         },
         down(x, y) { spot = -1; if (y > 534) { for (const [id, , bx, w] of buttons()) if (x >= bx - 3 && x <= bx + w + 3) return press(id); return } if (mode === 'play' && !p.state) p.down(x, y, api) }, move(x, y) { if (mode === 'play' && p.move) p.move(x, y, api) }, up() { if (mode === 'play' && p.up) p.up(api) }, cancel() { if (mode === 'play' && p.up) p.up(api) },
         key(q) { if (mode === 'show') { if (q === ' ' || q === 'Enter') next(); return } if (mode !== 'play' || p.state) return; if (p.key) return p.key(q, api); const l = p.spots(); if (q.startsWith('Arrow')) { const [dx, dy] = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[q]; if (!l[spot]) { spot = 0; return } const o = l[spot], b = l.map((e, i) => { const a = (e[0] - o[0]) * dx + (e[1] - o[1]) * dy, s = Math.abs((e[0] - o[0]) * dy) + Math.abs((e[1] - o[1]) * dx); return [a > 4 ? a + s * 2 : 1e9, i] }).sort((a, e) => a[0] - e[0])[0]; if (b[0] < 1e9) spot = b[1] } else if (q === ' ' && l[spot]) { p.down(...l[spot], api); if (p.up) p.up(api) } else if (q === 'Enter' && p.press) p.press(api) },
+        helped: () => res.filter(x => !x).length,
         after() { const n = res.filter(Boolean).length, share = res.reduce((a, b) => a + b, 0) / 900; return `<p>You solved ${n} of 6. ${RANK.find(r => share >= r[0])[1]}</p>` }
       };
     },

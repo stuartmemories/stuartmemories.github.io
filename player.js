@@ -67,7 +67,7 @@ function openPuzzle(p,url,h){
   st.shape=['jigsaw','rect','square'].includes(d.s)?d.s:p.shape||'jigsaw';st.rotate=d.r?'on':'off';st.help=['hint','lid','none'].includes(d.h)?d.h:'hint';
   {const l=h.tables?h.tables():[],j=$('joinNote');j.hidden=!l.length;j.replaceChildren(...l.slice(0,2).flatMap(d=>{const a=document.createElement('a');a.className='btn';a.href='#t-'+d.id;a.textContent=`Join the one in progress (${Together.placed(d)} of ${d.pieces} placed)`;return[a]}))}
   $('preview').replaceChildren();$('bStart').disabled=$('bTeam').disabled=true;info();openSetup();if(p.clip)loadClip(p);else loadURL(url,p.title)}
-function challenge(){const g=game;if(!g||!g.done)return;clearTimeout(winT);if(g.T)return hooks.brag(`We solved "${g.title}" together in ${fmt(g.T.secs())}, ${g.pieces.length} pieces! ${Together.crew(g.T.d).filter(c=>c.c).map(c=>`${c.n} placed ${c.c}`).join(', ')}.`);const n=hooks.describe({pieces:g.pieces.length,rotate:g.rotate,shape:g.setS,help:g.help});
+function challenge(){const g=game;if(!g||!g.done)return;clearTimeout(winT);if(g.T)return hooks.brag(`We solved "${g.title}" together in ${fmt(g.T.secs())}, ${hooks.describe({pieces:g.pieces.length,rotate:g.rotate,shape:g.setS,help:g.help})}! ${Together.crew(g.T.d).filter(c=>c.c).map(c=>`${c.n} placed ${c.c}`).join(', ')}.`);const n=hooks.describe({pieces:g.pieces.length,rotate:g.rotate,shape:g.setS,help:g.help});
   hooks.share({text:`I solved "${g.title}" in ${fmt((g.t1-g.t0)/1000)} (${n}). Can you beat me?`,n:g.setN,s:g.setS,r:g.rotate,h:g.help})}
 /* picture help: the easiest help used at any point is what counts for the time */
 const EASE={hint:0,lid:1,none:2};

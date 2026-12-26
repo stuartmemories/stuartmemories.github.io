@@ -31,7 +31,7 @@
   function pill(c, x0, y0, x1, y1, r, col, a) { c.save(); c.globalAlpha = a; c.strokeStyle = col; c.lineWidth = r * 2; c.lineCap = 'round'; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1 + .01, y1); c.stroke(); c.restore() }
   const search = {
     id: 'search', name: 'Word Search', blurb: 'Find the hidden words before the bonus runs out.', W: 400, H: 600, bg: ['#2b6d63', '#17453f'],
-    levels: [{ id: 'searcheasy', label: 'easy', s: 'Easy', n: 8, words: 6, dirs: 2, max: 6, par: 120 }, { id: 'searchmedium', label: 'medium', s: 'Medium', n: 10, words: 9, dirs: 4, max: 8, par: 240 }, { id: 'searchhard', label: 'hard', s: 'Hard', n: 12, words: 12, dirs: 8, max: 10, par: 420 }], start: 0, levelAsk: 'How hard?',
+    levels: [{ id: 'searcheasy', label: 'easy', s: 'Easy', more: '6 words, across and down', n: 8, words: 6, dirs: 2, max: 6, par: 120 }, { id: 'searchmedium', label: 'medium', s: 'Medium', more: '9 words, with diagonals', n: 10, words: 9, dirs: 4, max: 8, par: 240 }, { id: 'searchhard', label: 'hard', s: 'Hard', more: '12 words, every direction', n: 12, words: 12, dirs: 8, max: 10, par: 420 }], start: 0, levelAsk: 'How hard?', help: ['hint', 'hints'],
     how: ['Drag across a word from one end to the other. You can also tap its first letter, then its last.', 'Easy words go across and down. Medium adds diagonals. Hard goes every way, even backwards.', 'There is no time limit, but the faster you finish, the bigger the bonus. Each hint takes 50 off it.'],
     make(api) {
       const L = api.level, n = L.n, rng = api.rng('search'), theme = THEMES[Math.floor(rng() * THEMES.length)], S = SZ / n; let grid, spots, t = 0, a = null, z = null, down = false, moved = false, hints = 0, found = [], cur = null, tip = null, ended = false, bad = null;
@@ -72,6 +72,7 @@
         down(x, y) { if (ended) return; cur = null; if (y < 52 && x > 308) return hint(); const p = cell(x, y); if (!p) { a = z = null; return } down = true; moved = false; if (a && !(a[0] === p[0] && a[1] === p[1])) { const q = snap(a, x, y); if (q[0] === p[0] && q[1] === p[1]) { check(a, q); a = z = null; down = false; return } } a = z = p; api.sfx('land') },
         move(x, y) { if (!down || !a) return; const q = snap(a, x, y); if (q[0] !== a[0] || q[1] !== a[1]) moved = true; z = q }, up() { if (!down) return; down = false; if (moved && a && z) { if (a[0] !== z[0] || a[1] !== z[1]) check(a, z); a = z = null } }, cancel() { down = false; a = z = null },
         key(k) { if (ended) return; const d = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[k]; if (!cur) { cur = [0, 0]; return } if (d) { cur = [clamp(cur[0] + d[0], 0, n - 1), clamp(cur[1] + d[1], 0, n - 1)]; if (a) z = snap(a, ...mid(...cur)) } else if (a) { check(a, z); a = z = null } else a = z = cur.slice() },
+        helped: () => hints,
         after: () => `<p>${ended ? `You found all ${list.length} words in ${clock()}` : `You found ${found.length} of ${list.length} words`}${hints ? `, with ${hints} ${hints === 1 ? 'hint' : 'hints'}` : ''}. Theme: ${theme.n}.</p>`
       };
     },

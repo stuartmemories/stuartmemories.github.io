@@ -43,7 +43,7 @@ window.makeStore = async function (cfg) {
       async saveStay(id, x) { if (id) stays = stays.map(s => s.id === id ? { ...s, ...x } : s); else stays.push({ ...x, id: 's' + Date.now(), by: me.id, byName: me.name, at: Date.now() }) },
       async removeStay(id) { stays = stays.filter(s => s.id !== id) },
       async scores() { return scores.slice() },
-      async saveScore({ game, score, periods, beat }) { for (const period of periods) { const id = game + '_me_' + period, o = scores.find(s => s.id === id); scores = scores.filter(s => s.id !== id); scores.push({ ...o, id, game, period, by: 'me', byName: me.name, plays: (o ? o.plays : 0) + 1, score: Math.max(score, o ? o.score : 0), at: !o || score > o.score ? Date.now() : o.at, ...(period === 'all' && beat) }) } },
+      async saveScore({ game, score, periods, beat, help }) { for (const period of periods) { const id = game + '_me_' + period, o = scores.find(s => s.id === id); scores = scores.filter(s => s.id !== id); scores.push({ ...o, id, game, period, by: 'me', byName: me.name, plays: (o ? o.plays : 0) + 1, score: Math.max(score, o ? o.score : 0), at: !o || score > o.score ? Date.now() : o.at, ...(help !== undefined && (!o || score > o.score) ? { help } : {}), ...(period === 'all' && beat) }) } },
       async tables() { return Object.values(tabs) }, async table(id) { return tabs[id] || null },
       async createTable(t) { const id = 't' + Date.now(); tabs[id] = { ...t, id, by: me.id, byName: me.name, at: Date.now() }; return id },
       watchTable(id, cb) { seats[id] = cb; if (tabs[id]) cb(tabs[id]); return () => { delete seats[id] } },
@@ -118,11 +118,11 @@ window.makeStore = async function (cfg) {
     removeStay: id => F.deleteDoc(ref('stays', id)),
     // game scores: one entry per person, game and period (all, this week, today's challenge), holding their best
     async scores(periods) { return rows(await F.getDocs(F.query(col('scores'), F.where('period', 'in', periods)))) },
-    saveScore: ({ game, score, periods, beat }) => F.runTransaction(db, async t => {
+    saveScore: ({ game, score, periods, beat, help }) => F.runTransaction(db, async t => {
       const refs = periods.map(p => ref('scores', `${game}_${me.id}_${p}`)), old = []; for (const r of refs) old.push(await t.get(r));
-      refs.forEach((r, i) => { const o = old[i].exists() ? old[i].data() : null, top = !o || score > o.score, at = Date.now(), b = periods[i] === 'all' && top && beat ? beat : {};
-        if (!o) t.set(r, { game, period: periods[i], score, plays: 1, by: me.id, byName: me.name, at, ...b });
-        else if (periods[i][0] !== 'd') t.update(r, { plays: o.plays + 1, ...(top ? { score, at, byName: me.name, ...b } : {}) }) });
+      refs.forEach((r, i) => { const o = old[i].exists() ? old[i].data() : null, top = !o || score > o.score, at = Date.now(), aid = help === undefined ? {} : { help }, b = periods[i] === 'all' && top && beat ? beat : {};
+        if (!o) t.set(r, { game, period: periods[i], score, plays: 1, by: me.id, byName: me.name, at, ...aid, ...b });
+        else if (periods[i][0] !== 'd') t.update(r, { plays: o.plays + 1, ...(top ? { score, at, byName: me.name, ...aid, ...b } : {}) }) });
     }),
     // puzzles worked on together: one document per table, watched live. In a patch, undefined means remove.
     async tables() { const q = (...x) => F.getDocs(F.query(col('tables'), ...x)), [a, b] = await Promise.all([q(F.where('done', '==', 0), F.limit(12)), q(F.where('done', '>', 0), F.orderBy('done', 'desc'), F.limit(40))]); return [...rows(a), ...rows(b)] },

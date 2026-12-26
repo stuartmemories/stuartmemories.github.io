@@ -204,10 +204,10 @@ async function play(h) {
   });
 }
 /* a shared table: links look like #t-<id> */
-const teamKit = { esc, fmt, describe, manager: () => manager(), when: t => when(t), puzzle: id => data.puzzles.find(p => p.id === id), get me() { return me }, get tables() { return tables } };
+const teamKit = { esc, fmt, describe, settings: d => { const s = describe(d).replace(/^\d+ pieces, /, ''); return s[0].toUpperCase() + s.slice(1) }, manager: () => manager(), when: t => when(t), puzzle: id => data.puzzles.find(p => p.id === id), get me() { return me }, get tables() { return tables } };
 async function loadTables() { try { const l = await store.tables(), sum = x => x.map(d => d.id + d.rev + '/' + d.done).join(), ch = sum(l) !== sum(tables); tables = l; return ch } catch (e) { console.error(e); return false } }
 let newTable = '';
-const inviteTo = async d => { const p = teamKit.puzzle(d.puzzle), url = location.href.split('#')[0] + '#t-' + d.id, text = `Come help with "${p.title}" on Stuart Memories. ${d.pieces} pieces, and I could use a hand.`;
+const inviteTo = async d => { const p = teamKit.puzzle(d.puzzle), url = location.href.split('#')[0] + '#t-' + d.id, text = `Come help with "${p.title}" on Stuart Memories. ${d.pieces} pieces, ${describe(d).replace(/^\d+ pieces, /, '')}, and I could use a hand.`;
   if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ title: 'Stuart Memories', text, url }); return } catch (e) { if (e && e.name === 'AbortError') return } }
   try { await navigator.clipboard.writeText(text + ' ' + url); toast('Invitation copied. Paste it into a message.') } catch (e) { toast(url) } };
 async function team(h) {

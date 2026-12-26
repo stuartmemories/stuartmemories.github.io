@@ -38,7 +38,7 @@
   const BTN = [['again', 'Start over', 26, 130], ['hint', 'Place one for me', 172, 202]];
   const stained = {
     id: 'glass', name: 'Stained Glass', blurb: 'Fit every piece of glass into the window. No gaps, no overlaps.', W: 400, H: 640, bg: ['#3a3350', '#1d1a2b'],
-    levels: [{ id: 'glasseasy', label: 'easy', s: 'Easy', k: 'easy', sec: 90 }, { id: 'glassmedium', label: 'medium', s: 'Medium', k: 'medium', sec: 240 }, { id: 'glasshard', label: 'hard', s: 'Hard', k: 'hard', sec: 480 }], start: 0, levelAsk: 'How hard?',
+    levels: [{ id: 'glasseasy', label: 'easy', s: 'Easy', more: 'no turning needed', k: 'easy', sec: 90 }, { id: 'glassmedium', label: 'medium', s: 'Medium', more: 'pieces must be turned', k: 'medium', sec: 240 }, { id: 'glasshard', label: 'hard', s: 'Hard', more: 'bigger windows, pieces must be turned', k: 'hard', sec: 480 }], start: 0, levelAsk: 'How hard?', help: ['assist', 'assists'],
     how: ['Drag the pieces into the window. They snap into place when they fit, and every piece gets used.', 'Easy pieces already face the right way. On Medium and Hard, tap a piece to turn it.', 'Tap a piece in the window to take it back out. Finish faster for more points. Having one placed for you costs 75.'],
     make(api) {
       const L = api.level, R = api.rng('glass'), W = WINDOWS[L.k], [title, f] = W[Math.floor(R() * W.length)], cells = area(f), spins = L.k !== 'easy', inside = new Set(cells.map(q => key(...q)));
@@ -81,6 +81,7 @@
         move(x, y) { const d = drag; if (!d) return; if (!d.moved && Math.hypot(x - d.x0, y - d.y0) < 9) return; if (!d.moved) { d.moved = true; d.p.at = null; api.sfx('land') } const [mx, my] = mid(d.p, S); d.x = x - d.fx * S - mx; d.y = y - d.fy * S - my - 38 },
         up() { const d = drag; if (!d) return; drag = null; if (!d.moved) { if (d.was) { d.p.at = null; api.sfx('swap') } else twist(d.p); return } const at = land(d.p, d.x, d.y); if (at) { d.p.at = at; win() } else api.sfx(d.y + mid(d.p, S)[1] < 370 ? 'no' : 'land') }, cancel() { if (drag) { drag.p.at = drag.was; drag = null } },
         key(k) { if (won) return; if (held) { const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [held.at[1] % 2 ? 0 : 1, -1], ArrowDown: [held.at[1] % 2 ? -1 : 0, 1] }[k]; if (m) held.at = [held.at[0] + m[0], held.at[1] + m[1]]; else if (k === ' ') twist(held.p); else if (fits(held.p, held.at)) { held.p.at = held.at; held = null; win() } else { held = null; api.sfx('no') } return } if (k.startsWith('Arrow')) sel = (sel + (k === 'ArrowRight' || k === 'ArrowDown' ? 1 : -1) + P.length) % P.length; else if (sel >= 0) { const p = P[sel]; if (k === ' ' && !p.at) twist(p); else if (k === 'Enter') { if (p.at) p.at = null; else held = { p, at: [Math.round(cells[0][0] / 3), Math.round(cells[0][1] / 3)] } } } },
+        helped: () => hints,
         after: () => won ? `<p>${title}: all ${P.length} pieces in ${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}${hints ? `, with ${hints} placed for you` : ''}.</p>` : ''
       };
     },

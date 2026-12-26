@@ -30,7 +30,7 @@
   const BTN = [['undo', 'Undo', 26, 104], ['again', 'Start over', 138, 124], ['hint', 'Hint', 270, 104]];
   const jam = {
     id: 'jam', name: 'Canoe Jam', blurb: 'Slide the boats around to get the red canoe to its dock.', W: 400, H: 600, bg: ['#2a86a0', '#124c66'],
-    levels: [{ id: 'jameasy', label: 'easy', s: 'Easy', k: 'easy', sec: 90 }, { id: 'jammedium', label: 'medium', s: 'Medium', k: 'medium', sec: 300 }, { id: 'jamhard', label: 'hard', s: 'Hard', k: 'hard', sec: 900 }], start: 0, levelAsk: 'How hard?',
+    levels: [{ id: 'jameasy', label: 'easy', s: 'Easy', more: '4 to 9 moves at best', k: 'easy', sec: 90 }, { id: 'jammedium', label: 'medium', s: 'Medium', more: '14 to 22 moves at best', k: 'medium', sec: 300 }, { id: 'jamhard', label: 'hard', s: 'Hard', more: '28 to 51 moves at best', k: 'hard', sec: 900 }], start: 0, levelAsk: 'How hard?', help: ['hint', 'hints'],
     how: ['Drag a boat into open water. Boats can slide any direction but cannot jump over each other or turn.', 'Get the red canoe from its corner to the marked dock in the opposite corner.', 'Fewer moves and less time mean more points. Every board can be solved, and a hint costs 50.'],
     make(api) {
       const L = api.level, rng = api.rng('jam'), [src, par] = BOARDS[L.k][Math.floor(rng() * BOARDS[L.k].length)].split(':'), fx = rng() < .5, fy = rng() < .35, b = Slide.parse(src), low = +par;
@@ -64,6 +64,7 @@
         up() { if (!drag) return; const { p, r0, c0, moved, ox, oy } = drag; if (moved) { if (Math.abs(ox) > .3) p.c += Math.sign(ox); else if (Math.abs(oy) > .3) p.r += Math.sign(oy) } drag = null; if (!moved) { const w = [[0, 1], [1, 0], [0, -1], [-1, 0]].filter(([a, q]) => free(p, p.r + a, p.c + q)); if (w.length === 1) { p.r += w[0][0]; p.c += w[0][1] } else if (!w.length) api.sfx('no') } count(p, [r0, c0]) },
         cancel() { if (drag) { drag.p.r = drag.r0; drag.p.c = drag.c0; drag = null } },
         key(k) { if (won) return; const d = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[k]; if (!cur) { cur = [T.r, T.c]; return } if (d && sel) { if (free(sel, sel.r + d[0], sel.c + d[1])) { const f = [sel.r, sel.c], p = sel; p.r += d[0]; p.c += d[1]; cur = [p.r, p.c]; count(p, f) } else api.sfx('no') } else if (d) cur = [clamp(cur[0] + d[0], 0, b.h - 1), clamp(cur[1] + d[1], 0, b.w - 1)]; else if (sel) sel = null; else sel = hit(...cur) || null },
+        helped: () => hints,
         after: () => won ? `<p>Solved in ${moves} ${moves === 1 ? 'move' : 'moves'}. ${moves <= low ? 'That is the fewest possible!' : `The fewest possible is ${low}.`}${hints ? ` Hints: ${hints}.` : ''}</p>` : ''
       };
     },
