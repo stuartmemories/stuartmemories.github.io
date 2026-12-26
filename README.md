@@ -28,3 +28,5 @@ Short clips are listed in `clips.js`, with the files in `clips/`. Unlike family 
 `together.js` holds the shared tables: one document in `tables` per puzzle in progress, changed in transactions and watched live. `player.js` draws them on the same board as solo puzzles.
 
 `arcade2.js` adds Dock Stacker and Word Lake. `words.js` is the word list for Word Lake and only loads when that game opens.
+
+`arcade3.js` adds Free Throws and Lakeside Putting. Putting holes are listed near the middle of that file.
