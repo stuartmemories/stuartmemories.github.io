@@ -32,3 +32,5 @@ Short clips are listed in `clips.js`, with the files in `clips/`. Unlike family 
 `arcade3.js` adds Free Throws and Lakeside Putting. Putting holes are listed near the middle of that file.
 
 `arcade4.js` adds Word Search. Its themes and words are listed at the top of that file.
+
+`arcade5.js` adds Canoe Jam. Its boards were made and solved ahead of time; each one lists its fewest possible moves.
