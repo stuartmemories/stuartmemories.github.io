@@ -162,6 +162,25 @@ service cloud.firestore {
         && request.resource.data.pinned is int;
       allow delete: if member() && (resource.data.by == request.auth.uid || admin());
     }
+    // The Owners message board: same rules as the family board, but only for the Owners group and whoever runs the site.
+    match /ownerposts/{id} {
+      allow read: if inGroup('owners');
+      allow create: if inGroup('owners') && request.resource.data.by == request.auth.uid
+        && request.resource.data.keys().hasOnly(['text', 'parent', 'by', 'byName', 'at'])
+        && short(request.resource.data.text, 2000) && request.resource.data.text.size() > 0
+        && short(request.resource.data.parent, 60) && short(request.resource.data.byName, 40)
+        && request.resource.data.at is int;
+      // Only the person who wrote a message can change its words, and it is marked as edited.
+      allow update: if inGroup('owners') && resource.data.by == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'edited'])
+        && short(request.resource.data.text, 2000) && request.resource.data.text.size() > 0
+        && request.resource.data.edited is int && request.resource.data.edited > 0;
+      // Managers who are in the group can pin a message to the top, or unpin it. They cannot change what it says.
+      allow update: if inGroup('owners') && admin() && resource.data.parent == ''
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pinned'])
+        && request.resource.data.pinned is int;
+      allow delete: if inGroup('owners') && (resource.data.by == request.auth.uid || admin());
+    }
     match /solves/{id} {
       allow read: if member();
       allow create: if member() && request.resource.data.by == request.auth.uid

@@ -7,7 +7,7 @@ A private family site: photo puzzles and a message board. Free to host.
 - After changing `firestore.rules`, paste it into Firebase > Firestore > Rules > Publish.
 - The owner is added by hand in Firebase: collection `members`, document id = their email in lower case, fields `name` and `role` = `owner`.
 
-`lake.js` is the Lake Place Schedule. Only the Owners group can read it; the `stays` rule enforces that.
+`lake.js` is the Lake Place Schedule. Only the Owners group can read it; the `stays` rule enforces that. The Owners message board (`#owners`) works the same way with the `ownerposts` rule.
 
 `dates.js` is Birthdays (and anniversaries), open to everyone on the list.
 

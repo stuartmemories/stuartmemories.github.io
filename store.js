@@ -9,10 +9,11 @@ window.makeStore = async function (cfg) {
     let puzzles = [P('b', 'Christmas cookies', 'Straight off the rack', 1, 24), P('a', 'Morning on the water', '', 27, 48), P('d', 'Docks in October', 'The last boats still in', 60, 24), P('c', 'The island in fall', '', 70, 100)];
     const S = (puzzle, byName, set, secs, ago, x) => ({ puzzle, by: byName, byName, secs, set, pieces: set, rotate: false, shape: 'jigsaw', help: 'hint', ...x, at: now - ago * day });
     let solves = [S('b', 'Player A', 24, 171, 0), S('b', 'Player B', 24, 204, 0), S('a', 'Player B', 48, 512, 4), S('a', 'Player A', 48, 476, 9), S('a', 'Player C', 48, 655, 12), S('d', 'Player C', 24, 238, 20), S('d', 'Player A', 24, 611, 3, { rotate: true, help: 'none' }), S('a', 'Player B', 48, 730, 2, { help: 'lid' })];
-    let posts = [
+    const posts = [
       { id: 's1', text: 'Who has old pictures from the dock? Post them and I will try every one.', by: 'a', byName: 'Player A', at: now - 2 * day, parent: '' },
       { id: 's2', text: 'I have a whole shoebox. Give me a week to scan them.', by: 'b', byName: 'Player B', at: now - 1.8 * day, parent: 's1' },
-      { id: 's3', text: 'The cookies puzzle made me hungry.', by: 'c', byName: 'Player C', at: now - .2 * day, parent: '' }], tell = () => {};
+      { id: 's3', text: 'The cookies puzzle made me hungry.', by: 'c', byName: 'Player C', at: now - .2 * day, parent: '' }];
+    const rooms = { board: posts, owners: [{ id: 'o1', text: 'Dock comes out the first weekend of October. Who can help?', by: 'a', byName: 'Player A', at: now - day, parent: '' }] }, hears = {}, tell = r => hears[r] && hears[r]();
     let groups = []; const tabs = {}, seats = {};
     const iso = n => { const d = new Date(now + n * day); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-') };
     const St = (id, who, a, b, kind, note) => ({ id, who, from: iso(a), to: iso(b), kind, note, by: id, byName: who, at: now });
@@ -30,11 +31,11 @@ window.makeStore = async function (cfg) {
       async edit(id, c) { puzzles = puzzles.map(p => p.id === id ? { ...p, ...c } : p) },
       async remove(id) { puzzles = puzzles.filter(p => p.id !== id) },
       async solve(s) { solves.unshift({ ...s, by: me.id, byName: me.name, at: Date.now() }) },
-      watchPosts(cb) { tell = () => cb(posts.slice()); tell(); return () => { tell = () => {} } },
-      async post(text, parent) { posts.push({ id: 'm' + Date.now(), text, parent, by: me.id, byName: me.name, at: Date.now() }); tell() },
-      async editPost(id, text) { posts = posts.map(p => p.id === id ? { ...p, text, edited: Date.now() } : p); tell() },
-      async pin(id, on) { posts = posts.map(p => p.id === id ? { ...p, pinned: on ? Date.now() : 0 } : p); tell() },
-      async removePost(id) { posts = posts.filter(p => p.id !== id && p.parent !== id); tell() },
+      watchPosts(cb, err, r) { hears[r] = () => cb(rooms[r].slice()); hears[r](); return () => { delete hears[r] } },
+      async post(text, parent, r) { rooms[r].push({ id: 'm' + Date.now(), text, parent, by: me.id, byName: me.name, at: Date.now() }); tell(r) },
+      async editPost(id, text, r) { rooms[r] = rooms[r].map(p => p.id === id ? { ...p, text, edited: Date.now() } : p); tell(r) },
+      async pin(id, on, r) { rooms[r] = rooms[r].map(p => p.id === id ? { ...p, pinned: on ? Date.now() : 0 } : p); tell(r) },
+      async removePost(id, r) { rooms[r] = rooms[r].filter(p => p.id !== id && p.parent !== id); tell(r) },
       async members() { return members.slice() },
       async dates() { return dates.slice() },
       async saveDate(id, x) { if (id) dates = dates.map(s => s.id === id ? { ...s, ...x } : s); else dates.push({ ...x, id: 'd' + Date.now(), by: me.id, byName: me.name, at: Date.now() }) },
@@ -62,6 +63,7 @@ window.makeStore = async function (cfg) {
   let me = null;
   const col = n => F.collection(db, n), ref = (n, id) => F.doc(db, n, id), rows = s => s.docs.map(d => ({ ...d.data(), id: d.id }));
   const gone = p => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v === undefined ? F.deleteField() : v]));
+  const BOARD = { board: 'posts', owners: 'ownerposts' }; // the database only answers the Owners group about ownerposts
   const KEY = 'stuart-email', mem = { get() { try { return localStorage.getItem(KEY) } catch (e) { return null } }, set(v) { try { v ? localStorage.setItem(KEY, v) : localStorage.removeItem(KEY) } catch (e) {} } };
   return {
     demo: false,
@@ -100,14 +102,14 @@ window.makeStore = async function (cfg) {
     edit: (id, { title, note }) => F.updateDoc(ref('puzzles', id), { title, note }),
     async remove(id) { const b = F.writeBatch(db); b.delete(ref('images', id)); b.delete(ref('puzzles', id)); await b.commit() },
     solve: s => F.addDoc(col('solves'), { ...s, by: me.id, byName: me.name, at: Date.now() }),
-    // live: new messages appear for everyone without reloading
-    watchPosts: (cb, err) => F.onSnapshot(F.query(col('posts'), F.orderBy('at', 'desc'), F.limit(500)), s => cb(rows(s)), err),
-    post: (text, parent) => F.addDoc(col('posts'), { text, parent, by: me.id, byName: me.name, at: Date.now() }),
+    // live: new messages appear for everyone without reloading. r is 'board' or 'owners'
+    watchPosts: (cb, err, r) => F.onSnapshot(F.query(col(BOARD[r]), F.orderBy('at', 'desc'), F.limit(500)), s => cb(rows(s)), err),
+    post: (text, parent, r) => F.addDoc(col(BOARD[r]), { text, parent, by: me.id, byName: me.name, at: Date.now() }),
     // only the person who wrote it
-    editPost: (id, text) => F.updateDoc(ref('posts', id), { text, edited: Date.now() }),
+    editPost: (id, text, r) => F.updateDoc(ref(BOARD[r], id), { text, edited: Date.now() }),
     // managers only: pinned is the time it was pinned, or 0
-    pin: (id, on) => F.updateDoc(ref('posts', id), { pinned: on ? Date.now() : 0 }),
-    removePost: id => F.deleteDoc(ref('posts', id)),
+    pin: (id, on, r) => F.updateDoc(ref(BOARD[r], id), { pinned: on ? Date.now() : 0 }),
+    removePost: (id, r) => F.deleteDoc(ref(BOARD[r], id)),
     async members() { return (await F.getDocs(col('members'))).docs.map(d => ({ email: d.id, ...d.data() })) },
     async dates() { return rows(await F.getDocs(F.query(col('dates'), F.limit(500)))) },
     saveDate: (id, x) => id ? F.updateDoc(ref('dates', id), x) : F.addDoc(col('dates'), { ...x, by: me.id, byName: me.name, at: Date.now() }),
