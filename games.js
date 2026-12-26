@@ -14,7 +14,7 @@ window.Games = (() => {
   const picks = {}, lv = g => { if (!g.levels) return g; if (!(g.id in picks)) { let i = NaN; try { i = parseInt(localStorage.getItem('stuart-level-' + g.id)) } catch (e) {} picks[g.id] = g.levels[i] ? i : g.start } return g.levels[picks[g.id]] };
   const choose = (g, i) => { picks[g.id] = i; try { localStorage.setItem('stuart-level-' + g.id, i) } catch (e) {} };
   const title = (g, l = lv(g)) => g.levels ? `${g.name}, ${l.label}` : g.name;
-  const sizes = (g, at) => g.levels ? `<div class="seg lvls" data-lv="${g.id}" role="group" aria-label="${g.levelAsk}">${g.levels.map((l, i) => `<button class="btn" data-i="${i}" aria-pressed="${i === at}" aria-label="${l.label}">${l.n}</button>`).join('')}</div>` : '';
+  const sizes = (g, at) => g.levels ? `<div class="seg lvls" data-lv="${g.id}" role="group" aria-label="${g.levelAsk}">${g.levels.map((l, i) => `<button class="btn" data-i="${i}" aria-pressed="${i === at}" aria-label="${l.label}">${l.s || l.n}</button>`).join('')}</div>` : '';
 
   /* home page */
   function card(k) {

@@ -30,3 +30,5 @@ Short clips are listed in `clips.js`, with the files in `clips/`. Unlike family 
 `arcade2.js` adds Dock Stacker and Word Lake. `words.js` is the word list for Word Lake and only loads when that game opens.
 
 `arcade3.js` adds Free Throws and Lakeside Putting. Putting holes are listed near the middle of that file.
+
+`arcade4.js` adds Word Search. Its themes and words are listed at the top of that file.
