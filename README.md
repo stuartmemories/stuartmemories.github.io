@@ -40,3 +40,5 @@ Short clips are listed in `clips.js`, with the files in `clips/`. Unlike family 
 `arcade7.js` adds Stained Glass. Windows are listed near the top of that file; each one is cut into pieces at random when a game starts.
 
 Solo puzzles can be paused. Each person has at most one unfinished puzzle, kept in `saves/<uid>` (only they can read it) with a copy in the browser; the newest copy counts.
+
+`recipes.js` is the recipe box. Cards live in `recipes`, their full photos in `images`. The handwriting font is Patrick Hand (SIL Open Font License 1.1).

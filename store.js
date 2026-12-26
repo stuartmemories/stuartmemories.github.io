@@ -22,6 +22,9 @@ window.makeStore = async function (cfg) {
     let stays = [St('k1', 'Player A', -1, 2, 'stay', 'Ice fishing'), St('k2', 'Player B and kids', 1, 5, 'stay', ''), St('k3', 'Everyone', 14, 16, 'work', 'Dock repairs and firewood')];
     const [pa, pw, pd] = window.Games ? Games.periods() : ['all', 'w', 'd'], Sc = (game, by, period, score, ago, x) => ({ id: game + '_' + by + '_' + period, game, period, score, plays: 3, by, byName: by === 'me' ? 'You' : by, at: now - ago * day, ...x });
     let scores = [Sc('tackle', 'Player A', pa, 4210, .1, { beat: 'You', beatId: 'me', beatAt: now - .1 * day }), Sc('tackle', 'me', pa, 3980, 2), Sc('tackle', 'Player C', pa, 1500, 5), Sc('tackle', 'Player A', pw, 4210, .1), Sc('firefly', 'Player B', pa, 760, 1, { beat: 'Player C', beatId: 'x', beatAt: now - day }), Sc('firefly', 'Player B', pd, 420, 0), Sc('firefly', 'Player C', pa, 655, 3)];
+    let cards = [
+      { id: 'rcookie', title: 'Sample chocolate chip cookies', cook: 'Player A', cat: 'Desserts', makes: '24 cookies', time: '30 minutes', stamps: ['Lick the spoon', 'Family favorite'], items: '2 1/4 cups flour\n1 tsp baking soda\n1/2 tsp salt\n1 cup butter, softened\n3/4 cup sugar\n3/4 cup brown sugar\n2 eggs\n1 Tbsp vanilla\n2 cups chocolate chips', steps: '🔥 Heat the oven to 375°F.\nStir the flour, baking soda and salt together in a bowl.\nBeat the butter, both sugars and vanilla until fluffy. Beat in the eggs one at a time.\nMix in the flour, a little at a time, then the chocolate chips.\n⏲️ Bake spoonfuls for 9 to 11 minutes. Cool on a rack, if they last that long.', note: 'Chill the dough for 1/2 hour if they spread too much.', thumb: D.b, pic: 'b', hearts: { a: 'Player A', b: 'Player B' }, by: 'a', byName: 'Player A', at: now - day },
+      { id: 'rchili', title: 'Sample cabin chili', cook: 'Player B', cat: 'Main dishes', makes: '8 servings', time: '1 1/2 hours', stamps: ['Hot stuff'], items: '2 lb ground beef\n1 onion, chopped\n2-3 cloves garlic\n1 28 oz can tomatoes\n2 Tbsp chili powder\nToppings:\nSour cream\n1 cup cheese', steps: '1. Brown the beef with the onion and garlic.\n2. Add everything else and simmer for an hour.\n3. Argue about beans.', note: '', thumb: '', pic: '', hearts: {}, by: 'b', byName: 'Player B', at: now - 2 * day }];
     const members = [{ ...me }, { email: 'player.a@example.com', name: 'Player A', role: 'member' }], full = {};
     return {
       demo: true, start(cb) { cb({ state: 'in', me }) }, async signOut() {}, async google() {}, async emailLink() {},
@@ -46,6 +49,10 @@ window.makeStore = async function (cfg) {
       async scores() { return scores.slice() },
       async saveScore({ game, score, periods, beat, help }) { for (const period of periods) { const id = game + '_me_' + period, o = scores.find(s => s.id === id); scores = scores.filter(s => s.id !== id); scores.push({ ...o, id, game, period, by: 'me', byName: me.name, plays: (o ? o.plays : 0) + 1, score: Math.max(score, o ? o.score : 0), at: !o || score > o.score ? Date.now() : o.at, ...(help !== undefined && (!o || score > o.score) ? { help } : {}), ...(period === 'all' && beat) }) } },
       async getSave() { try { return JSON.parse(sessionStorage.getItem('demo-save')) } catch (e) { return null } }, async putSave(s) { sessionStorage.setItem('demo-save', JSON.stringify(s)) },
+      async recipes(n) { return cards.slice().sort((a, b) => b.at - a.at).slice(0, n || 1000).map(r => ({ ...r })) },
+      async heart(id, on) { const r = cards.find(x => x.id === id); r.hearts = { ...r.hearts }; if (on) r.hearts[me.id] = me.name; else delete r.hearts[me.id] },
+      async saveRecipe(id, d, blob, pic, drop) { const o = cards.find(r => r.id === id), n = id || 'r' + Date.now(); if (blob) { pic = 'q' + Date.now(); full[pic] = toUrl(blob) } else if (drop) pic = ''; cards = cards.filter(r => r !== o); cards.push({ hearts: {}, by: me.id, byName: me.name, at: Date.now(), ...o, ...d, id: n, pic: pic || '', ...(o ? { edited: Date.now() } : {}) }); return n },
+      async removeRecipe(id) { cards = cards.filter(r => r.id !== id) },
       async tables() { return Object.values(tabs) }, async table(id) { return tabs[id] || null },
       async createTable(t) { const id = 't' + Date.now(); tabs[id] = { ...t, id, by: me.id, byName: me.name, at: Date.now() }; return id },
       watchTable(id, cb) { seats[id] = cb; if (tabs[id]) cb(tabs[id]); return () => { delete seats[id] } },
@@ -111,6 +118,17 @@ window.makeStore = async function (cfg) {
     // managers only: pinned is the time it was pinned, or 0
     pin: (id, on, r) => F.updateDoc(ref(BOARD[r], id), { pinned: on ? Date.now() : 0 }),
     removePost: (id, r) => F.deleteDoc(ref(BOARD[r], id)),
+    // the recipe box. The full photo sits with the puzzle pictures in images; the card keeps a small copy
+    async recipes(n) { return rows(await F.getDocs(F.query(col('recipes'), F.orderBy('at', 'desc'), F.limit(n || 1000)))) },
+    heart: (id, on) => F.updateDoc(ref('recipes', id), { ['hearts.' + me.id]: on ? me.name : F.deleteField() }),
+    async saveRecipe(id, { title, cook, cat, makes, time, items, steps, note, stamps, thumb }, blob, pic, drop) {
+      const r = id ? ref('recipes', id) : F.doc(col('recipes')), b = F.writeBatch(db), old = pic; pic = drop ? '' : pic || '';
+      if (blob) { const im = F.doc(col('images')); b.set(im, { by: me.id, jpg: F.Bytes.fromUint8Array(new Uint8Array(await blob.arrayBuffer())) }); pic = im.id }
+      if (old && pic !== old) b.delete(ref('images', old));
+      const d = { title, cook, cat, makes, time, items, steps, note, stamps, thumb, pic };
+      if (id) b.update(r, { ...d, edited: Date.now() }); else b.set(r, { ...d, hearts: {}, by: me.id, byName: me.name, at: Date.now() }); await b.commit(); return r.id;
+    },
+    async removeRecipe(id, pic) { const b = F.writeBatch(db); if (pic) b.delete(ref('images', pic)); b.delete(ref('recipes', id)); await b.commit() },
     // the one solo puzzle this person has not finished. state is '' when there is none
     async getSave() { const d = await F.getDoc(ref('saves', me.id)); return d.exists() ? d.data() : null },
     putSave: s => F.setDoc(ref('saves', me.id), s),
