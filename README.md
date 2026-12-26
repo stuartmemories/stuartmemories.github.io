@@ -38,3 +38,5 @@ Short clips are listed in `clips.js`, with the files in `clips/`. Unlike family 
 `arcade6.js` adds Loony Logic, six kinds of brain teasers. To add another kind, write a maker like the others and list it in `KINDS` and `order`.
 
 `arcade7.js` adds Stained Glass. Windows are listed near the top of that file; each one is cut into pieces at random when a game starts.
+
+Solo puzzles can be paused. Each person has at most one unfinished puzzle, kept in `saves/<uid>` (only they can read it) with a copy in the browser; the newest copy counts.

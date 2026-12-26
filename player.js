@@ -2,9 +2,9 @@
 {
 document.getElementById('player').innerHTML=`
 <header><button class="btn" id="bBack">Back to shelf</button><div id="stats" hidden></div>
-<div class="tools" id="tools" hidden><button class="btn" id="bHint" aria-pressed="true">Hint</button><button class="btn" id="bLid" aria-pressed="false">Box lid</button><button class="btn" id="bScatter">Scatter</button><button class="btn" id="bInvite" hidden>Invite</button><button class="btn" id="bFit">Fit</button><button class="btn" id="bNew">Settings</button></div></header>
+<div class="tools" id="tools" hidden><button class="btn" id="bPause">Pause</button><button class="btn" id="bHint" aria-pressed="true">Hint</button><button class="btn" id="bLid" aria-pressed="false">Box lid</button><button class="btn" id="bScatter">Scatter</button><button class="btn" id="bInvite" hidden>Invite</button><button class="btn" id="bFit">Fit</button><button class="btn" id="bNew">Settings</button></div></header>
 <main><div id="vhold" aria-hidden="true"></div><canvas id="board" aria-label="Puzzle board"></canvas>
-<div class="overlay" id="setup"><div class="card"><h2 id="setupTitle" style="padding:0"></h2><p id="setupText"></p><div id="preview"></div><p id="err" class="err" role="alert"></p>
+<div class="overlay" id="setup"><div class="card"><h2 id="setupTitle" style="padding:0"></h2><p id="setupText"></p><div id="saved" hidden><p id="savedTxt"></p><button class="btn go" id="bCont">Continue</button></div><div id="preview"></div><p id="err" class="err" role="alert"></p>
 <div class="lbl">Pieces <output id="oGrid"></output></div><div class="seg" id="count"></div>
 <div class="lbl">Piece shape</div><div class="seg" id="shape"><button class="btn" data-v="jigsaw">Jigsaw</button><button class="btn" data-v="rect">Rectangles</button><button class="btn" data-v="square">Squares</button></div>
 <div class="lbl">Difficulty</div><div class="seg" id="rotate"><button class="btn" data-v="off">Easy: pieces upright</button><button class="btn" data-v="on">Hard: pieces turned</button></div>
@@ -14,6 +14,7 @@ document.getElementById('player').innerHTML=`
 <div class="lbl" id="timesLbl"></div><ul id="times"></ul>
 <p id="joinNote" hidden></p>
 <div class="row"><button class="btn" id="bCancel" hidden>Back to puzzle</button><button class="btn" id="bTeam">Work on it together</button><button class="btn go" id="bStart">Start puzzle</button></div></div></div>
+<div class="overlay" id="paused" hidden><div class="card"><h2>Paused</h2><p id="pausedTxt"></p><div class="row"><button class="btn go" id="bResume">Keep going</button><button class="btn" id="bLeave">Back to shelf</button></div></div></div>
 <div class="overlay win" id="win" hidden><div class="card"><button class="btn x" id="bWinX" aria-label="Close">&times;</button><h2>Puzzle solved!</h2><p id="winTxt"></p>
 <div class="row"><button class="btn go" id="bBrag">Challenge the family</button><button class="btn" id="bBack2">Back to shelf</button></div>
 <div class="row"><button class="btn" id="bAgain">Play again</button><button class="btn" id="bDlPhoto">Save photo</button><button class="btn" id="bDlKeep">Save keepsake</button></div></div></div>
@@ -47,16 +48,17 @@ function showPreview(){if(src)$('preview').replaceChildren(src.el)}
 
 function loadClip(p){
   $('err').textContent='';const v=document.createElement('video');v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.poster=p.thumb;v.setAttribute('aria-label',p.title);
-  v.onloadeddata=()=>{if(cur!==p||src)return;src={kind:'video',el:v,w:v.videoWidth,h:v.videoHeight};$('bStart').disabled=$('bTeam').disabled=false;info()};
-  v.onerror=()=>{if(cur===p)$('err').textContent='That clip did not open. Go back and try again.'};
+  v.onloadeddata=()=>{if(cur!==p||src)return;src={kind:'video',el:v,w:v.videoWidth,h:v.videoHeight};ready()};
+  v.onerror=()=>{if(cur!==p)return;$('setup').classList.remove('joining');$('err').textContent='That clip did not open. Go back and try again.'};
   $('preview').replaceChildren(v);v.src=p.clip;v.play().catch(()=>{})}
 function loadURL(url,name){
   $('err').textContent='';const im=new Image();im.alt=name;
-  im.onload=()=>{src={kind:'image',el:im,w:im.naturalWidth,h:im.naturalHeight};showPreview();$('bStart').disabled=$('bTeam').disabled=false;info()};
-  im.onerror=()=>{$('err').textContent='That picture did not open. Go back and try again.'};
+  im.onload=()=>{src={kind:'image',el:im,w:im.naturalWidth,h:im.naturalHeight};showPreview();ready()};
+  im.onerror=()=>{$('setup').classList.remove('joining');$('err').textContent='That picture did not open. Go back and try again.'};
   im.src=url}
 
-let hooks={};
+let hooks={},auto=false;
+function ready(){$('bStart').disabled=$('bTeam').disabled=$('bCont').disabled=false;info();if(auto){auto=false;cont()}}
 function times(){const l=hooks.times?hooks.times({set:+st.count,rotate:st.rotate==='on',shape:st.shape,help:st.help}):[],o=$('times');
   $('timesLbl').textContent='Times to beat with these settings';
   o.replaceChildren(...(l.length?l:[{name:'Nobody yet. Be the first!',secs:0}]).map(t=>{const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('span');a.textContent=t.name;b.textContent=t.secs?fmt(t.secs):'';li.append(a,b);return li}))}
@@ -66,9 +68,10 @@ function openPuzzle(p,url,h){
   const d=h.dare||{};st.count=String(COUNTS.includes(+d.n)?+d.n:COUNTS.includes(+p.pieces)?+p.pieces:24);
   st.shape=['jigsaw','rect','square'].includes(d.s)?d.s:p.shape||'jigsaw';st.rotate=d.r?'on':'off';st.help=['hint','lid','none'].includes(d.h)?d.h:'hint';
   {const l=h.tables?h.tables():[],j=$('joinNote');j.hidden=!l.length;j.replaceChildren(...l.slice(0,2).flatMap(d=>{const a=document.createElement('a');a.className='btn';a.href='#t-'+d.id;a.textContent=`Join the one in progress (${Together.placed(d)} of ${d.pieces} placed)`;return[a]}))}
-  $('preview').replaceChildren();$('bStart').disabled=$('bTeam').disabled=true;info();openSetup();if(p.clip)loadClip(p);else loadURL(url,p.title)}
+  $('preview').replaceChildren();$('bStart').disabled=$('bTeam').disabled=$('bCont').disabled=true;info();openSetup();
+  auto=!!h.resume&&!!mine();$('setup').classList.toggle('joining',auto);if(auto)$('setupText').textContent='Getting your puzzle back out…';if(p.clip)loadClip(p);else loadURL(url,p.title)}
 function challenge(){const g=game;if(!g||!g.done)return;clearTimeout(winT);if(g.T)return hooks.brag(`We solved "${g.title}" together in ${fmt(g.T.secs())}, ${hooks.describe({pieces:g.pieces.length,rotate:g.rotate,shape:g.setS,help:g.help})}! ${Together.crew(g.T.d).filter(c=>c.c).map(c=>`${c.n} placed ${c.c}`).join(', ')}.`);const n=hooks.describe({pieces:g.pieces.length,rotate:g.rotate,shape:g.setS,help:g.help});
-  hooks.share({text:`I solved "${g.title}" in ${fmt((g.t1-g.t0)/1000)} (${n}). Can you beat me?`,n:g.setN,s:g.setS,r:g.rotate,h:g.help})}
+  hooks.share({text:`I solved "${g.title}" in ${fmt(secs(g))} (${n}). Can you beat me?`,n:g.setN,s:g.setS,r:g.rotate,h:g.help})}
 /* picture help: the easiest help used at any point is what counts for the time */
 const EASE={hint:0,lid:1,none:2};
 function useHelp(h){const g=game;if(!g||g.done||EASE[h]>=EASE[g.help])return;g.help=h;if(g.T)g.T.help(h);if(g.T?g.T.d.rev:g.t0)tip(h==='hint'?g.T?'The team is now using the hint':'This solve now counts as using the hint':g.T?'The team is now using the box lid':'This solve now counts as using the box lid')}
@@ -93,8 +96,30 @@ function edge(ax,ay,bx,by,straight,S){
   return[[ax,ay],[ax,ay],p[0],p[0],...p.slice(1),p[12],[bx,by],[bx,by]];
 }
 
-function startGame(T){
-  if(!src)return;const forRec=false;T=T&&T.d?T:null;rnd=T?Together.seeded(T.d.seed):Math.random;
+/* taking a break. The clock only runs while someone is playing, and one unfinished puzzle per person is kept on
+   their account: its cut (seed), settings, clock, and where every piece sits. */
+const secs=g=>!g.t0?0:g.done?(g.t1-g.t0)/1000:(g.held!==null?g.held:performance.now()-g.t0)/1000;
+const saved=()=>hooks.solo?hooks.solo.get():null,mine=()=>{const s=saved();return s&&cur&&s.puzzle===cur.id?s:null};
+const live=()=>!!(game&&!game.T&&game.t0&&!game.done);
+function snap(){const G=game,ix=p=>p.r*G.cols+p.c,seen=new Set(),grps=[];for(const p of G.order){if(p.locked||seen.has(p.g))continue;seen.add(p.g);const a=p.g.pieces[0];grps.push([p.g.rot,Math.round(a.x*10)/10,Math.round(a.y*10)/10,...p.g.pieces.map(ix)])}
+  return{puzzle:G.pid,seed:G.seed,ca:G.ca,set:+G.setN,shape:G.setS,rotate:G.rotate,help:G.help,ms:Math.round(secs(G)*1000),placed:G.lockedN,pieces:G.pieces.length,locked:G.pieces.filter(p=>p.locked).map(ix),grps}}
+function keep(send){if(!live()||!hooks.solo)return true;if(game.parked)return game.kept; /* once put away, an old copy must never overwrite newer play from another device */game.unsaved=false;game.sentAt=send?performance.now():game.sentAt||0;return game.kept=hooks.solo.put(snap(),send)}
+function pause(){const G=game;if(!live()||G.held!==null)return;if(drag){const g=drag.g;drag=null;ptrs.clear();cv.style.cursor='';drop(g);if(G.done)return}pan=pinch=null;ptrs.clear();
+  G.held=performance.now()-G.t0;stopped()}
+function stopped(){const G=game,ok=keep(true);G.parked=true;if(G.v)G.v.pause();hideTip();$('setup').hidden=true;$('tools').hidden=true;$('lid').hidden=true;stats();
+  $('pausedTxt').textContent=`${G.lockedN} of ${G.pieces.length} pieces placed, ${fmt(secs(G))} on the clock. The clock is stopped. `+(ok?'Your puzzle is saved, so you can close this and come back another day.':'This browser could not save it, so keep this page open.');
+  $('paused').hidden=false;$('bResume').focus({preventScroll:true})}
+async function resume(){const G=game;if(!G||G.held===null)return;$('bResume').disabled=true;const other=await hooks.solo.moved();$('bResume').disabled=false;if(game!==G)return;
+  if(other){game=null;$('paused').hidden=true;return hooks.solo.reopen(true)}
+  G.t0=performance.now()-G.held;G.held=null;G.parked=false;$('paused').hidden=true;$('tools').hidden=false;if(G.v)G.v.play().catch(()=>{});$('lid').hidden=$('bLid').getAttribute('aria-pressed')!=='true';dirty=true}
+/* back to a saved puzzle */
+function cont(){const s=mine();if(!s){const o=saved();if(o)hooks.solo.reopen();return}if(!src)return;Object.assign(st,{count:String(s.set),shape:s.shape,rotate:s.rotate?'on':'off',help:s.help});startGame(null,s)}
+/* starting over throws away the unfinished one, so it takes a second tap */
+let armT=0;function disarm(){clearTimeout(armT);armT=0;$('bStart').textContent='Start puzzle'}
+function fresh(){const s=saved();if((s||live())&&!armT){$('bStart').textContent=s&&s.puzzle!==cur.id?'Tap again to give up the other one':'Tap again to lose your progress';armT=setTimeout(disarm,5000);return}disarm();if(s||live())hooks.solo.drop();startGame(false)}
+
+function startGame(T,R){
+  if(!src)return;const forRec=false;T=T&&T.d?T:null;const seed=T?T.d.seed:R?R.seed:Math.floor(Math.random()*2**31);rnd=Together.seeded(seed);$('setup').classList.remove('joining');$('paused').hidden=true;
   if(game&&game.v&&game.v!==src.el)game.v.pause();
   const s=src,v=s.kind==='video'?s.el:null;if(v&&!(T&&T.plan)){$('vhold').replaceChildren(v);v.play().catch(()=>{})}
   const{cols,rows}=grid(),shape=st.shape,rotate=st.rotate==='on',crop={x:0,y:0,w:s.w,h:s.h};
@@ -111,7 +136,7 @@ function startGame(T){
     for(const e of es)for(let j=1;j<e.length;j+=3)p.bezierCurveTo(e[j][0]-x0,e[j][1]-y0,e[j+1][0]-x0,e[j+1][1]-y0,e[j+2][0]-x0,e[j+2][1]-y0);
     p.closePath();return p};
   const bb=cv.getBoundingClientRect();
-  let ca=forRec?(RW-40)/(RH-RTOP-RBOT):bb.width/Math.max(1,bb.height);if(T)ca=1.35;ca=Math.min(3,Math.max(.35,ca));
+  let ca=forRec?(RW-40)/(RH-RTOP-RBOT):bb.width/Math.max(1,bb.height);if(T)ca=1.35;ca=Math.min(3,Math.max(.35,ca));if(R)ca=R.ca;
   let th=Math.sqrt((forRec?2.6:3.4)*PW*PH/ca),tw=th*ca;
   if(tw<PW*1.25){tw=PW*1.25;th=tw/ca}if(th<PH*1.25){th=PH*1.25;tw=th*ca}
   const slotsFor=(tw,th)=>{const ox=(tw-PW)/2,oy=(th-PH)/2,m=pad+6,sx=cw*.82+pad,sy=ch*.82+pad,out=[];
@@ -119,30 +144,33 @@ function startGame(T){
   for(let i=0;i<14&&slotsFor(tw,th).length<cols*rows*.9;i++){tw*=1.07;th*=1.07}
   const ox=(tw-PW)/2,oy=(th-PH)/2,pieces=[],slots=slotsFor(tw,th);
   for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const p={r,c,path:piecePath(r,c),hx:ox+c*cw,hy:oy+r*ch,x:0,y:0,locked:false};p.g={pieces:[p],locked:false,rot:rotate&&!T?Math.floor(rnd()*4):0};pieces.push(p)}
-  game={help:st.help,setN:st.count,setS:st.shape,rotate,wrongTips:0,v,start:st.start,end:st.end,cols,rows,cw,ch,S,pad,k,fc,paint,PW,PH,ox,oy,tw,th,pieces,slots,order:pieces.slice(),locked:new Path2D(),lockedN:0,t0:0,t1:0,done:false,flashes:[],noAdd:false,title:cur&&cur.title||'',srcEl:v||s.el,crop,sw:s.w,sh:s.h,print:'',place:cur&&cur.place||'',pid:cur&&cur.id||'my-puzzle',brand:false};
+  game={seed,ca,held:null,help:st.help,setN:st.count,setS:st.shape,rotate,wrongTips:0,v,start:st.start,end:st.end,cols,rows,cw,ch,S,pad,k,fc,paint,PW,PH,ox,oy,tw,th,pieces,slots,order:pieces.slice(),locked:new Path2D(),lockedN:0,t0:0,t1:0,done:false,flashes:[],noAdd:false,title:cur&&cur.title||'',srcEl:v||s.el,crop,sw:s.w,sh:s.h,print:'',place:cur&&cur.place||'',pid:cur&&cur.id||'my-puzzle',brand:false};
   if(!v||v.readyState>=2)paint();
   if(T&&T.plan){scatter();const pos={};pieces.forEach((p,i)=>{pos[i]=[Math.round(p.x),Math.round(p.y),rotate?Math.floor(Math.random()*4):0]});game.plan={pos};return}
-  if(T){game.T=T;game.grps=new Map();for(const p of pieces)p.g=null;sync(true)}else scatter();fit();
-  $('setup').hidden=true;hideWin();$('tools').hidden=false;$('stats').hidden=false;for(const id of['bScatter','bNew'])$(id).hidden=!!T;$('bInvite').hidden=!T||T.d.done>0;$('crew').hidden=!T;for(const id of['bAgain','bAgain2'])$(id).hidden=!!T;
+  if(T){game.T=T;game.grps=new Map();for(const p of pieces)p.g=null;sync(true)}else if(R)unpack(R);else scatter();fit();
+  $('setup').hidden=true;hideWin();$('tools').hidden=false;$('stats').hidden=false;for(const id of['bScatter','bNew','bPause'])$(id).hidden=!!T;$('bInvite').hidden=!T||T.d.done>0;$('crew').hidden=!T;for(const id of['bAgain','bAgain2'])$(id).hidden=!!T;
   lastSec=-1;stats();dirty=true;
   {const im=new Image();im.alt='';im.draggable=false;im.src=v?cur.thumb:src.el.src;$('lid').replaceChildren(im);$('lid').classList.remove('big');$('lid').removeAttribute('style')}
   {const h=T&&game.done?'none':st.help;showHint(h==='hint');showLid(h==='lid')}
   if(game.done)hideTip();else if(rotate)tip(matchMedia('(pointer:coarse)').matches?'Tap a piece to turn it':'Click a piece to turn it, or press R');else hideTip();
 }
 
+function unpack(R){const G=game,left=new Set(G.pieces);for(const i of R.locked){into(G.pieces[i]);left.delete(G.pieces[i])}G.order=[];
+  for(const[rot,x,y,...l]of R.grps){const g={pieces:l.map(i=>G.pieces[i]),locked:false,rot},a=g.pieces[0];for(const p of g.pieces){const[dx,dy]=turned((p.c-a.c)*G.cw,(p.r-a.r)*G.ch,rot);p.x=x+dx;p.y=y+dy;p.g=g;left.delete(p);G.order.push(p)}}
+  G.order.push(...left);G.t0=performance.now()-R.ms;G.kept=true;G.sentAt=performance.now()}
 function scatter(){
   const g=game;if(!g||g.done||g.T)return;const singles=[],rest=[],sl=g.slots.slice().sort(()=>Math.random()-.5),j=()=>(Math.random()-.5)*g.S*.25;
   let n=0;
   for(const p of g.order){if(p.g.pieces.length>1){rest.push(p);continue}
     const s=sl.length?sl[n++%sl.length]:[Math.random()*(g.tw-g.cw),Math.random()*(g.th-g.ch)];
     p.x=Math.max(0,Math.min(g.tw-g.cw,s[0]+j()));p.y=Math.max(0,Math.min(g.th-g.ch,s[1]+j()));singles.splice(Math.floor(Math.random()*(singles.length+1)),0,p)}
-  g.order=singles.concat(rest);dirty=true;
+  g.order=singles.concat(rest);g.unsaved=true;dirty=true;
 }
 function resize(){const b=cv.getBoundingClientRect();dpr=Math.min(2,window.devicePixelRatio||1);cv.width=Math.max(1,Math.round(b.width*dpr));cv.height=Math.max(1,Math.round(b.height*dpr));if(game)fit();dirty=true}
 function fit(){const b=cv.getBoundingClientRect(),g=game,s=Math.min(b.width/g.tw,b.height/g.th);view={s,x:(b.width-g.tw*s)/2,y:(b.height-g.th*s)/2};dirty=true}
 const ro=new ResizeObserver(resize);ro.observe(cv);
 
-function stats(){const g=game;if(!g)return;const t=g.T?g.T.secs():g.t0?((g.done?g.t1:performance.now())-g.t0)/1000:0;
+function stats(){const g=game;if(!g)return;const t=g.T?g.T.secs():secs(g);
   $('stats').textContent=`${g.lockedN} / ${g.pieces.length} placed · ${fmt(t)}`}
 
 function draw(){ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);if(game)drawTo(ctx,view,dpr)}
@@ -190,7 +218,7 @@ function turn(g,d,at){const G=game;if(!G||!G.rotate||G.done||g.locked)return;if(
   const m=at||mid(g),n=(d+4)%4;
   for(const p of g.pieces){const[x,y]=turned(p.x+G.cw/2-m.x,p.y+G.ch/2-m.y,n);p.x=m.x+x-G.cw/2;p.y=m.y+y-G.ch/2}
   g.rot=(g.rot+n)%4;g.wig=0;g.spin={t:performance.now(),d,x:m.x,y:m.y};
-  G.order=G.order.filter(o=>o.g!==g).concat(g.pieces);dirty=true}
+  G.order=G.order.filter(o=>o.g!==g).concat(g.pieces);G.unsaved=true;dirty=true}
 /* in the right spot but turned the wrong way? */
 function wrongWay(g){const G=game;if(!G.rotate||g.locked)return false;const th=G.S*.3;
   if(g.rot){const m=mid(g);let x=0,y=0;for(const p of g.pieces){x+=p.hx;y+=p.hy}const n=g.pieces.length;
@@ -240,7 +268,7 @@ function put(g){const G=game,T=G.T,a=g.gid,p=G.pieces[a];g.spin=null;G.put=g;con
   if(!n&&!G.done&&wrongWay(g)){g.wig=performance.now();flash(g.pieces,'#7cc6ff');if(G.wrongTips++<2)tip('Right spot, wrong way. Give it a turn!')}dirty=true}
 function drop(g){
   if(game.T)return put(g);
-  const G=game,th=G.S*.3;let changed=true,merged=false;g.spin=null;
+  const G=game,th=G.S*.3;let changed=true,merged=false;g.spin=null;G.unsaved=true;
   while(changed&&!g.locked){changed=false;const p0=g.pieces[0];
     if(!g.rot&&Math.hypot(p0.x-p0.hx,p0.y-p0.hy)<th){shift(g,p0.hx-p0.x,p0.hy-p0.y);lock(g);break}
     outer:for(const p of g.pieces)for(const[dr,dc]of D){const q=at(p.r+dr,p.c+dc);if(!q||q.g===g||q.g.rot!==g.rot)continue;
@@ -258,7 +286,7 @@ function lock(g){const G=game;g.locked=true;
   for(const p of g.pieces){p.x=p.hx;p.y=p.hy;p.locked=true;
     if(!G.noAdd)try{G.locked.addPath(p.path,new DOMMatrix([1,0,0,1,p.c*G.cw,p.r*G.ch]))}catch(e){G.noAdd=true}}
   G.lockedN+=g.pieces.length;G.order=G.order.filter(o=>!o.locked);flash(g.pieces);stats();
-  if(G.lockedN===G.pieces.length){hideTip();G.done=true;G.t1=performance.now();if(!G.t0)G.t0=G.t1;stats();$('lid').hidden=true;const word=hooks.solved({secs:Math.max(1,Math.round((G.t1-G.t0)/1000)),set:+G.setN,pieces:G.pieces.length,rotate:G.rotate,shape:G.setS,help:G.help});
+  if(G.lockedN===G.pieces.length){hideTip();G.done=true;G.t1=performance.now();if(!G.t0)G.t0=G.t1;stats();$('lid').hidden=true;hooks.solo.drop();const word=hooks.solved({secs:Math.max(1,Math.round((G.t1-G.t0)/1000)),set:+G.setN,pieces:G.pieces.length,rotate:G.rotate,shape:G.setS,help:G.help});
     $('bBrag').textContent='Challenge the family';$('bMiniShare').textContent='Challenge';$('winTxt').textContent=`${fmt((G.t1-G.t0)/1000)} with ${hooks.describe({pieces:G.pieces.length,rotate:G.rotate,shape:G.setS,help:G.help})}. ${word}`;
     showWin()}}
 
@@ -284,13 +312,14 @@ const up=e=>{if(!ptrs.delete(e.pointerId))return;
   if(drag&&drag.id===e.pointerId){const g=drag.g,tap=!drag.moved&&e.type==='pointerup';drag=null;if(tap)turn(g,1);else drop(g);cv.style.cursor=''}
   if(pan&&pan.id===e.pointerId)pan=null;if(ptrs.size<2)pinch=null;dirty=true};
 cv.addEventListener('pointerleave',()=>{hover=null});
-window.addEventListener('keydown',e=>{if(e.key.toLowerCase()!=='r'||e.ctrlKey||e.metaKey||e.altKey||e.repeat||!game||!game.rotate||game.done||!$('setup').hidden||$('player').hidden)return;
+window.addEventListener('keydown',e=>{if(e.key.toLowerCase()!=='r'||e.ctrlKey||e.metaKey||e.altKey||e.repeat||!game||!game.rotate||game.done||game.held!==null||!$('setup').hidden||$('player').hidden)return;
   const d=e.shiftKey?-1:1;if(drag){drag.moved=true;turn(drag.g,d,drag.w)}else if(hover){const p=pick(toW(hover));if(p)turn(p.g,d)}});
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 cv.addEventListener('wheel',e=>{if(!game)return;e.preventDefault();const q=pos(e),w=toW(q),s=clampS(view.s*Math.exp(-e.deltaY*.0015));
   view={s,x:q.x-w.x*s,y:q.y-w.y*s};dirty=true},{passive:false});
 
-function openSetup(){hideWin();$('preview').hidden=!!(game&&!game.done&&game.help==='none');$('setup').hidden=false;$('bCancel').hidden=!game;showPreview()}
+function openSetup(){hideWin();$('preview').hidden=!!(game&&!game.done&&game.help==='none');$('setup').hidden=false;$('bCancel').hidden=!game;disarm();showPreview();
+  const s=game?null:saved();$('saved').hidden=!s;if(s)$('savedTxt').textContent=s.puzzle===cur.id?`You are partway through this one: ${s.placed} of ${s.pieces} placed, ${fmt(s.ms/1000)} on the clock.`:`"${hooks.solo.title()}" is still on pause, with ${s.placed} of ${s.pieces} placed. It is one puzzle at a time, so finish that one first, or start this one and give it up.`;$('bCont').textContent=s&&s.puzzle!==cur.id?'Go back to that one':'Continue'}
 let winT=0;
 function zoomBoard(){const b=cv.getBoundingClientRect(),g=game;if(!g)return;const s=Math.min(b.width/(g.PW*1.06),b.height/(g.PH*1.06));view={s,x:b.width/2-(g.ox+g.PW/2)*s,y:b.height/2-(g.oy+g.PH/2)*s};dirty=true}
 function showWin(){zoomBoard();clearTimeout(winT);$('winMini').hidden=true;$('win').hidden=false;winT=setTimeout(miniWin,5000)}
@@ -325,7 +354,9 @@ async function dl(btn,make,suffix){if(!game||!game.done)return;clearTimeout(winT
   try{await saveCanvas(await make(),`Stuart_Memories_${(game.title||'puzzle').replace(/[^\w]+/g,'_').slice(0,40)}_${suffix}.jpg`)}catch(e){$('winTxt').textContent='Sorry, the download didn’t work in this browser.'}btn.textContent=t;btn.disabled=false}
 $('bDlPhoto').onclick=e=>dl(e.currentTarget,solvedCanvas,'photo');
 $('bDlKeep').onclick=e=>dl(e.currentTarget,keepsakeCanvas,'keepsake');
-$('bStart').onclick=()=>startGame(false);$('bBrag').onclick=$('bMiniShare').onclick=challenge;
+$('bStart').onclick=fresh;$('bCont').onclick=cont;$('bPause').onclick=()=>live()?pause():tip('The clock starts with your first move');$('bResume').onclick=resume;$('bLeave').onclick=()=>hooks.exit();
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});addEventListener('pagehide',()=>keep(true));
+$('bBrag').onclick=$('bMiniShare').onclick=challenge;
 for(const id of['bBack','bBack2','bMore'])$(id).onclick=()=>hooks.exit();
 $('bTeam').onclick=async()=>{if(!src||$('bTeam').disabled)return;$('bTeam').disabled=true;try{await hooks.team(layout())}catch(e){console.error(e);$('err').textContent='The shared table could not be set up. Check your connection and try again.'}$('bTeam').disabled=false};
 $('bInvite').onclick=()=>game&&game.T&&hooks.invite(game.T.d);
@@ -336,18 +367,21 @@ $('bNew').onclick=openSetup;
 $('bAgain').onclick=()=>startGame(false);
 $('bHint').onclick=()=>{if(game&&!game.done)showHint(!hint)};$('bLid').onclick=()=>{if(game&&!game.done)showLid($('lid').hidden)};
 $('bScatter').onclick=scatter;$('bFit').onclick=()=>game&&fit();
-let nudge=0;
+let nudge=0,ticked=0;
 function tick(){requestAnimationFrame(tick);if($('player').hidden)return;
-  const now=performance.now();
+  const now=performance.now(),gap=now-ticked;
   const G=game;
+  /* the computer slept without telling the page: the clock stops where it was last seen running */
+  if(gap>30000&&ticked&&live()&&G.held===null){drag=null;G.held=Math.max(0,ticked-G.t0);stopped()}ticked=now;
   if(G){
-    if(G.v){if(G.v.paused&&!document.hidden&&now-nudge>1000){nudge=now;G.v.play().catch(()=>{})}if(G.v.readyState>=2&&G.v.currentTime!==G.vt){G.vt=G.v.currentTime;G.paint();dirty=true}}
+    if(G.unsaved&&live()&&G.held===null&&!drag&&now-(G.wrote||0)>1000){G.wrote=now;keep(now-(G.sentAt||0)>60000)}
+    if(G.v){if(G.v.paused&&G.held===null&&!document.hidden&&now-nudge>1000){nudge=now;G.v.play().catch(()=>{})}if(G.v.readyState>=2&&G.v.currentTime!==G.vt){G.vt=G.v.currentTime;G.paint();dirty=true}}
     if(G.rotate&&!G.done)for(const p of G.pieces){const g=p.g;if(p.locked||g.pieces[0]!==p)continue;
       if(g.spin){dirty=true;if(now-g.spin.t>=SPIN){g.spin=null;if(!drag||drag.g!==g)drop(g)}}
       if(g.wig){dirty=true;if(now-g.wig>=WIG)g.wig=0}}
     if(G.T&&!G.done){for(const g of G.grps.values())if(g.glide){dirty=true;if(now-g.glide.t>=GLIDE)g.glide=null}if(now-(G.beat||0)>2000){G.beat=now;seats();dirty=true}}
     if(G.flashes.length){G.flashes=G.flashes.filter(f=>now-f.t<500);dirty=true}
-    const sec=G.T?(G.done?-2:Math.floor(G.T.secs())):G.t0&&!G.done?Math.floor((now-G.t0)/1000):-2;if(sec!==lastSec){lastSec=sec;stats()}
+    const sec=G.T?(G.done?-2:Math.floor(G.T.secs())):G.t0&&!G.done?Math.floor(secs(G)):-2;if(sec!==lastSec){lastSec=sec;stats()}
   }
   if(dirty){dirty=false;draw()}}
 
@@ -356,6 +390,6 @@ window.Player={open:openPuzzle,join(p,url,T,h){hooks=h;cur=p;src=null;game=null;
   const go=s=>{if(cur!==p||src)return;src=s;$('setup').classList.remove('joining');startGame(T);T.open()},bad=()=>{if(cur===p)$('err').textContent='That picture did not open. Go back and try again.'};$('err').textContent='';
   if(p.clip){const v=document.createElement('video');v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.onloadeddata=()=>go({kind:'video',el:v,w:v.videoWidth,h:v.videoHeight});v.onerror=bad;$('vhold').replaceChildren(v);v.src=p.clip;v.play().catch(()=>{})}else{const im=new Image();im.onload=()=>go({kind:'image',el:im,w:im.naturalWidth,h:im.naturalHeight});im.onerror=bad;im.src=url}},
 sync(){if(game&&game.T)sync()},tip,
-close(){if(game&&game.T)game.T.close();drag=pan=pinch=null;ptrs.clear();$('crew').hidden=true;$('setup').classList.remove('joining');for(const v of[game&&game.v,...$('player').querySelectorAll('video')])if(v){v.onerror=null;v.pause();v.removeAttribute('src');v.load();v.remove()}$('lid').hidden=true;hideWin();hideTip();game=src=cur=null;dirty=true},busy:()=>!!(game&&(game.T?game.T.saving():game.t0&&!game.done))};
-if(window.STUART_TESTING)window.PZ={game:()=>game,drop,view:()=>view};
+close(){keep(true);auto=false;$('paused').hidden=true;if(game&&game.T)game.T.close();drag=pan=pinch=null;ptrs.clear();$('crew').hidden=true;$('setup').classList.remove('joining');for(const v of[game&&game.v,...$('player').querySelectorAll('video')])if(v){v.onerror=null;v.pause();v.removeAttribute('src');v.load();v.remove()}$('lid').hidden=true;hideWin();hideTip();game=src=cur=null;dirty=true},busy:()=>!!(game&&(game.T?game.T.saving():live()&&!keep(true)))};
+if(window.STUART_TESTING)window.PZ={secs:()=>secs(game),snap,pause,game:()=>game,drop,view:()=>view};
 }

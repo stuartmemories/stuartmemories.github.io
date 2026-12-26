@@ -141,3 +141,6 @@ select,input[type=number]{font:400 17px Park,sans-serif;color:var(--ink);backgro
 /* menu lines never wrap; on phones the new-message counts sit on the corner of their button so the row stays one line */
 #menu a,#menu button{white-space:nowrap}#menu{width:max-content}
 @media(max-width:600px){nav{position:relative}.more{position:static}nav>a,#more{position:relative}nav>a>b,#more>b{position:absolute;top:0;right:-4px;font-size:12px;line-height:18px;min-width:18px;padding:0 4px}#menu{right:0;max-width:100%}}
+/* taking a break from a puzzle: the cover is solid so nobody studies the board with the clock stopped */
+#paused{background:#0f3531;z-index:4}#saved{background:#1b4f49;border-radius:10px;padding:14px 16px;margin:14px 0}#saved p{margin:0 0 10px;color:#f2f8f6}.joining #saved{display:none}
+@media(max-width:600px){#tools{gap:4px}#player #tools .btn{padding:0 6px;font-size:14.5px}}

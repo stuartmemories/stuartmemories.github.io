@@ -118,6 +118,13 @@ service cloud.firestore {
           && d.get('help', 0) is int && d.get('help', 0) >= 0 && d.get('help', 0) < 100; // hints used
       }
     }
+    // The one solo puzzle each person has not finished yet. Only they can see or change it.
+    match /saves/{id} {
+      allow get: if member() && id == request.auth.uid;
+      allow create, update: if member() && id == request.auth.uid
+        && request.resource.data.keys().hasOnly(['at', 'state']) && request.resource.data.at is int
+        && short(request.resource.data.state, 40000);
+    }
     // Puzzles worked on together. Anyone in the family can move pieces until it is finished.
     // Each person can only change their own seat (crew) and what they themselves are holding (hold).
     match /tables/{id} {

@@ -45,6 +45,7 @@ window.makeStore = async function (cfg) {
       async removeStay(id) { stays = stays.filter(s => s.id !== id) },
       async scores() { return scores.slice() },
       async saveScore({ game, score, periods, beat, help }) { for (const period of periods) { const id = game + '_me_' + period, o = scores.find(s => s.id === id); scores = scores.filter(s => s.id !== id); scores.push({ ...o, id, game, period, by: 'me', byName: me.name, plays: (o ? o.plays : 0) + 1, score: Math.max(score, o ? o.score : 0), at: !o || score > o.score ? Date.now() : o.at, ...(help !== undefined && (!o || score > o.score) ? { help } : {}), ...(period === 'all' && beat) }) } },
+      async getSave() { try { return JSON.parse(sessionStorage.getItem('demo-save')) } catch (e) { return null } }, async putSave(s) { sessionStorage.setItem('demo-save', JSON.stringify(s)) },
       async tables() { return Object.values(tabs) }, async table(id) { return tabs[id] || null },
       async createTable(t) { const id = 't' + Date.now(); tabs[id] = { ...t, id, by: me.id, byName: me.name, at: Date.now() }; return id },
       watchTable(id, cb) { seats[id] = cb; if (tabs[id]) cb(tabs[id]); return () => { delete seats[id] } },
@@ -110,6 +111,9 @@ window.makeStore = async function (cfg) {
     // managers only: pinned is the time it was pinned, or 0
     pin: (id, on, r) => F.updateDoc(ref(BOARD[r], id), { pinned: on ? Date.now() : 0 }),
     removePost: (id, r) => F.deleteDoc(ref(BOARD[r], id)),
+    // the one solo puzzle this person has not finished. state is '' when there is none
+    async getSave() { const d = await F.getDoc(ref('saves', me.id)); return d.exists() ? d.data() : null },
+    putSave: s => F.setDoc(ref('saves', me.id), s),
     async members() { return (await F.getDocs(col('members'))).docs.map(d => ({ email: d.id, ...d.data() })) },
     async dates() { return rows(await F.getDocs(F.query(col('dates'), F.limit(500)))) },
     saveDate: (id, x) => id ? F.updateDoc(ref('dates', id), x) : F.addDoc(col('dates'), { ...x, by: me.id, byName: me.name, at: Date.now() }),
