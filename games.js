@@ -10,11 +10,17 @@ window.Games = (() => {
   const table = (k, game, i) => { const p = periods()[i]; return k.scores.filter(s => s.game === game && s.period === p).sort((a, b) => b.score - a.score || a.at - b.at) };
   const mine = (k, game, i) => table(k, game, i).find(s => s.by === k.me.id);
 
+  /* a game can come in sizes, each with its own scores; the last one picked is remembered on this device */
+  const picks = {}, lv = g => { if (!g.levels) return g; if (!(g.id in picks)) { let i = NaN; try { i = parseInt(localStorage.getItem('stuart-level-' + g.id)) } catch (e) {} picks[g.id] = g.levels[i] ? i : g.start } return g.levels[picks[g.id]] };
+  const choose = (g, i) => { picks[g.id] = i; try { localStorage.setItem('stuart-level-' + g.id, i) } catch (e) {} };
+  const title = (g, l = lv(g)) => g.levels ? `${g.name}, ${l.label}` : g.name;
+  const sizes = (g, at) => g.levels ? `<div class="seg lvls" data-lv="${g.id}" role="group" aria-label="${g.levelAsk}">${g.levels.map((l, i) => `<button class="btn" data-i="${i}" aria-pressed="${i === at}" aria-label="${l.label}">${l.n}</button>`).join('')}</div>` : '';
+
   /* home page */
   function card(k) {
-    const l = LIST.map(g => [g, table(k, g.id, 0)[0]]);
-    return `<section class="place"><h2>Games</h2><ul class="feed">${l.map(([g, t]) => { const beat = t && t.beat && Date.now() - t.beatAt < 7 * 864e5, me = beat && t.beatId === k.me.id && t.by !== k.me.id;
-      return `<li><div><b>${g.name}</b> ${t ? (me ? `<mark>You've been beaten!</mark> ` : '') + `${k.esc(t.byName)}${beat ? ` took the top spot from ${me ? 'you' : k.esc(t.beat)}` : ' has the high score'}<small>${num(t.score)} points, ${k.when(t.at)}</small>` : '<small>No scores yet. Easy pickings.</small>'}</div><a class="btn" href="#g-${g.id}">${me ? 'Win it back' : 'Play'}</a></li>` }).join('')}</ul><p style="margin:12px 0 0"><a href="#games">All the games and high scores</a></p></section>`;
+    const l = LIST.map(g => { if (!g.levels) return [g, table(k, g.id, 0)[0], g, 0]; const a = g.levels.map((x, i) => [g, table(k, x.id, 0)[0], x, i]).filter(x => x[1]); return a.sort((x, y) => (y[1].beatId === k.me.id) - (x[1].beatId === k.me.id) || y[1].at - x[1].at)[0] || [g, null, lv(g), g.levels.indexOf(lv(g))] });
+    return `<section class="place"><h2>Games</h2><ul class="feed">${l.map(([g, t, x, i]) => { const beat = t && t.beat && Date.now() - t.beatAt < 7 * 864e5, me = beat && t.beatId === k.me.id && t.by !== k.me.id;
+      return `<li><div><b>${title(g, x)}</b> ${t ? (me ? `<mark>You've been beaten!</mark> ` : '') + `${k.esc(t.byName)}${beat ? ` took the top spot from ${me ? 'you' : k.esc(t.beat)}` : ' has the high score'}<small>${num(t.score)} points, ${k.when(t.at)}</small>` : '<small>No scores yet. Easy pickings.</small>'}</div><a class="btn" href="#g-${g.id}${g.levels ? '-size-' + i : ''}">${me ? 'Win it back' : 'Play'}</a></li>` }).join('')}</ul><p style="margin:12px 0 0"><a href="#games">All the games and high scores</a></p></section>`;
   }
 
   /* the Games page */
@@ -23,10 +29,12 @@ window.Games = (() => {
     k.view.innerHTML = `<h1>Games</h1><p class="lede">Gather a crowd, or go it alone and chase the family high scores.</p>
     <section class="together"><div><h2>Play together</h2><p><b>Round the Table</b> has card games, dice, trivia and party games. Everyone plays on their own phone, tablet or laptop, and the game can go up on the TV.</p><p>One person taps <b>Host a game</b>. Everyone else taps <b>Join a game</b>. Friends who are not on the family list can play too.</p></div><a class="btn go" href="${RTT}" target="_blank" rel="noopener">Open Round the Table</a></section>
     <h2>Play solo</h2><p class="lede">Every score counts toward this week and all time. The daily challenge deals everyone the same game, and you get one try.</p>
-    <div class="shelf solo">${LIST.map(g => { const t = table(k, g.id, 0)[0], m = mine(k, g.id, 0), d = mine(k, g.id, 2); return `<article class="pz"><a href="#g-${g.id}"><canvas width="800" height="500" data-art="${g.id}" aria-hidden="true"></canvas><h3>${g.name}</h3></a><p>${g.blurb}</p><p class="best">${t ? `High score: ${k.esc(t.byName)}, ${num(t.score)}` : 'No high score yet'}${m ? `<br><small>Your best: ${num(m.score)}. Played ${num(m.plays)} ${m.plays === 1 ? 'time' : 'times'}</small>` : ''}</p><div class="seg"><a class="btn go" href="#g-${g.id}">Play</a>${d ? `<span class="btn done">Today: ${num(d.score)}</span>` : `<a class="btn" href="#g-${g.id}-daily">Daily challenge</a>`}</div></article>` }).join('')}</div>
+    <div class="shelf solo">${LIST.map(g => { const q = lv(g), t = table(k, q.id, 0)[0], m = mine(k, q.id, 0), d = mine(k, q.id, 2); return `<article class="pz"><a href="#g-${g.id}"><canvas width="800" height="500" data-art="${g.id}" aria-hidden="true"></canvas><h3>${g.name}</h3></a><p>${g.blurb}</p>${g.levels ? `<p style="margin-bottom:0">${g.levelAsk}</p>${sizes(g, g.levels.indexOf(q))}` : ''}<p class="best">${t ? `High score: ${k.esc(t.byName)}, ${num(t.score)}` : 'No high score yet'}${m ? `<br><small>Your best: ${num(m.score)}. Played ${num(m.plays)} ${m.plays === 1 ? 'time' : 'times'}</small>` : ''}</p><div class="seg"><a class="btn go" href="#g-${g.id}">Play</a>${d ? `<span class="btn done">Today: ${num(d.score)}</span>` : `<a class="btn" href="#g-${g.id}-daily">Daily challenge</a>`}</div></article>` }).join('')}</div>
     <section class="board" style="margin-top:48px"><h2>High scores</h2><div class="seg" id="gtab">${NAMES.map((n, i) => `<button class="btn" data-i="${i}" aria-pressed="${i === tab}">${n}</button>`).join('')}</div><div class="cols" id="gtop"></div></section>`;
     for (const c of k.view.querySelectorAll('[data-art]')) { const x = c.getContext('2d'); x.scale(2, 2); find(c.dataset.art).art(x) }
-    const show = () => { k.$('gtop').innerHTML = LIST.map(g => `<div><h3>${g.name}</h3>${rows(k, table(k, g.id, tab), 10) || `<p class="wait">${tab === 2 ? 'Nobody has tried it today.' : 'No scores yet.'}</p>`}</div>`).join('') }; show();
+    const show = () => { k.$('gtop').innerHTML = LIST.map(g => `<div><h3>${g.name}</h3>${sizes(g, g.levels && g.levels.indexOf(lv(g)))}${rows(k, table(k, lv(g).id, tab), 10) || `<p class="wait">${tab === 2 ? 'Nobody has tried it today.' : 'No scores yet.'}</p>`}</div>`).join('') }; show();
+    for (const s of k.view.querySelectorAll('[data-lv]')) s.closest('.pz') && (s.onclick = e => pickSize(e)); k.$('gtop').onclick = e => pickSize(e);
+    function pickSize(e) { const b = e.target.closest('[data-lv] button'); if (!b) return; const g = find(b.closest('[data-lv]').dataset.lv), inTop = !!b.closest('#gtop'); choose(g, +b.dataset.i); const y = scrollY; page(k); scrollTo(0, y); const f = (inTop ? k.$('gtop') : k.view.querySelector('.solo')).querySelector(`[data-lv="${g.id}"] [data-i="${b.dataset.i}"]`); if (f) f.focus({ preventScroll: true }) }
     k.$('gtab').onclick = e => { const b = e.target.closest('button'); if (!b) return; tab = +b.dataset.i; for (const x of k.$('gtab').children) x.setAttribute('aria-pressed', String(x === b)); show() };
     k.reload().then(ch => { if (ch && k.$('gtop')) page(k) });
   }
@@ -47,7 +55,7 @@ window.Games = (() => {
   const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0 };
   const seeded = s => { let a = hash(s); return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } };
   const api = seed => ({
-    rng: n => seeded(seed + n), sfx, add(n) { score += n; $('aScore').textContent = num(score) }, over: () => finish(),
+    level: G.levels ? lv(G) : null,    rng: n => seeded(seed + n), sfx, add(n) { score += n; $('aScore').textContent = num(score) }, over: () => finish(),
     burst(x, y, col, n) { if (calm.matches) return; for (let i = 0; i < n && parts.length < 500; i++) { const a = Math.random() * 6.3, v = 40 + Math.random() * 170; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 1.5 + Math.random() * 3.5, t: 0, l: .35 + Math.random() * .4, col }) } },
     float(s, x, y, size, col = '#fff') { floats.push({ s, x: Math.max(40, Math.min(G.W - 40, x)), y, size, col, t: 0 }) }, beam(x, y) { beams.push({ x, y, t: 0 }) }, say(s) { says = { s, t: 0 } }
   });
@@ -66,7 +74,7 @@ window.Games = (() => {
   cv.addEventListener('pointerdown', e => { wake(); if (on && !paused && run && e.isPrimary) { cv.setPointerCapture(e.pointerId); run.down(...pt(e)) } });
   cv.addEventListener('pointermove', e => { if (on && !paused && run && run.move && e.isPrimary) run.move(...pt(e)) });
   for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, () => { if (run && run.up) run.up() });
-  addEventListener('keydown', e => { if (el.hidden || !on || paused || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('#arcade button')) return; if ([' ', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) { e.preventDefault(); wake(); run.key(e.key) } });
+  addEventListener('keydown', e => { if (el.hidden || !on || paused || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('#arcade button')) return; if ([' ', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key) || (G.typing && /^([a-z]|Backspace)$/i.test(e.key))) { e.preventDefault(); wake(); run.key(e.key) } });
   document.addEventListener('visibilitychange', () => { if (document.hidden && on && !paused && !el.hidden) { paused = true; dialog(`<h2>Paused</h2><p>Take a breath. ${G.name} will wait.</p><div class="row"><button class="btn go" id="aGo">Keep going</button></div>`); $('aGo').onclick = () => { paused = false; $('aCard').hidden = true; cv.focus({ preventScroll: true }) } } });
   const dialog = h => { $('aCard').innerHTML = `<div class="card">${h}</div>`; $('aCard').hidden = false; const b = $('aCard').querySelector('.go'); if (b) b.focus({ preventScroll: true }) };
   const sound = () => { $('aMute').setAttribute('aria-pressed', String(!mute)); $('aMute').textContent = mute ? 'Sound off' : 'Sound on' };
@@ -74,28 +82,32 @@ window.Games = (() => {
   $('aBack').onclick = () => { if (on && daily && !armed) { armed = 1; K.toast('Leaving ends today\'s only try. Tap Back again to leave.'); setTimeout(() => { armed = 0 }, 5000); return } if (on && score > 0) { on = false; save().catch(() => {}) } location.hash = 'games' };
 
   function fresh(seed) { parts = []; floats = []; beams = []; says = null; score = 0; paused = false; armed = 0; $('aScore').textContent = '0'; run = G.make(api(seed)) }
-  function start(d) { wake(); daily = d; day = today(); fresh(d ? G.id + day : G.id + Math.random() + Date.now()); $('aName').textContent = G.name + (d ? ': daily' : ''); $('aCard').hidden = true; on = true; saved = false; cv.focus({ preventScroll: true }) }
+  function start(d) { wake(); daily = d; day = today(); fresh(d ? lv(G).id + day : G.id + Math.random() + Date.now()); $('aName').textContent = G.name + (d ? ': daily' : ''); $('aCard').hidden = true; on = true; saved = false; cv.focus({ preventScroll: true }) }
   function intro(d) {
-    const done = mine(K, G.id, 2), l = table(K, G.id, d ? 2 : 0); d = d && !done;
-    dialog(`<h2>${G.name}${d ? ': daily challenge' : ''}</h2><ul class="how">${G.how.map(h => `<li>${h}</li>`).join('')}</ul>${d ? '<p><b>Everyone gets this same game today. You get one try.</b> Your score also counts for this week and all time.</p>' : ''}${l.length ? `<h3>${d ? 'Today so far' : 'Scores to beat'}</h3>${rows(K, l, 5)}` : `<p>${d ? 'Nobody has tried it yet today.' : 'Nobody has a score yet. The top spot is yours for the taking.'}</p>`}<div class="row">${done ? '' : d ? '<button class="btn" id="aAlt">Practice first</button>' : '<button class="btn" id="aAlt">Daily challenge</button>'}<button class="btn go" id="aGo">${d ? 'Start my one try' : 'Play'}</button></div>`);
+    const id = lv(G).id, done = mine(K, id, 2), l = table(K, id, d ? 2 : 0); d = d && !done;
+    dialog(`<h2>${G.name}${d ? ': daily challenge' : ''}</h2>${G.levels ? `<h3>${G.levelAsk}</h3>${sizes(G, G.levels.indexOf(lv(G)))}` : ''}<ul class="how">${G.how.map(h => `<li>${h}</li>`).join('')}</ul>${d ? '<p><b>Everyone gets this same game today. You get one try.</b> Your score also counts for this week and all time.</p>' : ''}${l.length ? `<h3>${d ? 'Today so far' : 'Scores to beat'}</h3>${rows(K, l, 5)}` : `<p>${d ? 'Nobody has tried it yet today.' : 'Nobody has a score yet. The top spot is yours for the taking.'}</p>`}<div class="row">${done ? '' : d ? '<button class="btn" id="aAlt">Practice first</button>' : '<button class="btn" id="aAlt">Daily challenge</button>'}<button class="btn go" id="aGo">${d ? 'Start my one try' : 'Play'}</button></div>`);
+    const z = $('aCard').querySelector('.lvls'); if (z) z.onclick = e => { const b = e.target.closest('button'); if (b) { choose(G, +b.dataset.i); intro(d); $('aCard').querySelector(`[data-i="${b.dataset.i}"]`).focus({ preventScroll: true }) } };
     $('aGo').onclick = () => start(d); if ($('aAlt')) $('aAlt').onclick = () => { if (d) start(false); else intro(true) };
   }
   async function save() {
-    const top = table(K, G.id, 0)[0], [a, w] = periods(), x = { game: G.id, score, periods: daily ? [a, w, 'd' + day] : [a, w] };
+    const id = lv(G).id, top = table(K, id, 0)[0], [a, w] = periods(), x = { game: id, score, periods: daily ? [a, w, 'd' + day] : [a, w] };
     if (top && top.by !== K.me.id && score > top.score) x.beat = { beat: top.byName, beatId: top.by, beatAt: Date.now() };
     await K.store.saveScore(x); saved = true; await K.reload();
   }
   async function finish() {
-    if (!on) return; on = false; const game = G, my = run, pts = score, was = daily, top = table(K, G.id, 0)[0], old = mine(K, G.id, 0);
+    if (!on) return; on = false; const game = G, my = run, pts = score, was = daily, size = lv(G), top = table(K, size.id, 0)[0], old = mine(K, size.id, 0);
     const word = !pts ? 'We will not tell anyone.' : !top ? 'The first high score is yours!' : pts > top.score ? (top.by === K.me.id ? `You beat your own family record of ${num(top.score)}!` : `You took the top spot from ${K.esc(top.byName)}!`) : !old || pts > old.score ? `Your best yet! ${num(top.score - pts + 1)} more to catch ${K.esc(top.byName)}.` : `Your best is ${num(old.score)}. ${top.by === K.me.id ? 'You still hold the top spot.' : `${K.esc(top.byName)} leads with ${num(top.score)}.`}`;
     const won = pts > 0 && (!top || pts > top.score); sfx(won ? 'win' : 'end'); if (won) for (let i = 0; i < 6; i++) api('').burst(G.W * Math.random(), G.H * .3 * Math.random() + 60, ['#f3c65f', '#ffffff', '#e2452e'][i % 3], 26);
     await new Promise(r => setTimeout(r, 650)); if (run !== my || el.hidden && !pts) return;
-    const draw = note => { if (run !== my || el.hidden) return; const i = was ? 2 : 0, l = table(K, game.id, i); dialog(`<h2>${num(pts)} points</h2><p class="word">${word}</p>${note}${l.length ? `<h3>${NAMES[i]}</h3>${rows(K, l, 5)}` : ''}<div class="row">${pts ? '<button class="btn" id="aBrag">Brag about it</button>' : ''}<a class="btn" href="#games">All games</a><button class="btn go" id="aGo">Play again</button></div>`); $('aGo').onclick = () => start(false);
-      if ($('aBrag')) $('aBrag').onclick = () => K.brag(`I scored ${num(pts)} in ${game.name}${was ? ' on today\'s challenge' : ''}. Who thinks they can beat that?`); if ($('aRetry')) $('aRetry').onclick = attempt };
+    const draw = note => { if (run !== my || el.hidden) return; const i = was ? 2 : 0, l = table(K, size.id, i); dialog(`<h2>${num(pts)} points</h2><p class="word">${word}</p>${note}${my.after ? my.after() : ''}${l.length ? `<h3>${NAMES[i]}</h3>${rows(K, l, 5)}` : ''}<div class="row">${pts ? '<button class="btn" id="aBrag">Brag about it</button>' : ''}<a class="btn" href="#games">All games</a><button class="btn go" id="aGo">Play again</button></div>`); $('aGo').onclick = () => start(false);
+      if ($('aBrag')) $('aBrag').onclick = () => K.brag(`I scored ${num(pts)} in ${title(game, size)}${was ? ' on today\'s challenge' : ''}. Who thinks they can beat that?`); if ($('aRetry')) $('aRetry').onclick = attempt };
     async function attempt() { if (!pts && !was) return draw(''); draw('<p>Saving your score…</p>'); try { await save(); draw('') } catch (e) { console.error(e); draw('<p class="bad">Your score could not be saved. <button class="btn" id="aRetry">Try again</button></p>') } }
     await attempt();
   }
-  function play(k, h) { const [, id, d] = h.split('-'), g = find(id); if (!g) { location.hash = 'games'; return } K = k; G = g; on = false; daily = false; el.style.background = `linear-gradient(${g.bg[0]},${g.bg[1]})`; el.hidden = false; k.$('site').hidden = true; $('aName').textContent = g.name; sound(); size(); fresh('look'); if (g.id === 'tackle') for (let i = 0; i < 90; i++) run.update(1 / 60); parts = []; floats = []; score = 0; $('aScore').textContent = '0'; last = 0; requestAnimationFrame(frame); intro(d === 'daily') }
+  async function play(k, h) {
+    const [, id, d, at] = h.split('-'), g = find(id); if (!g) { location.hash = 'games'; return } if (d === 'size' && g.levels && g.levels[at]) choose(g, +at);
+    if (g.load) { try { k.toast('Opening the game…'); await g.load(); document.getElementById('toast').hidden = true } catch (e) { console.error(e); k.toast('The game could not load. Check your connection.'); if (location.hash.slice(1) === h) location.hash = 'games'; return } if (location.hash.slice(1) !== h) return }
+    K = k; G = g; on = false; daily = false; el.style.background = `linear-gradient(${g.bg[0]},${g.bg[1]})`; el.hidden = false; k.$('site').hidden = true; $('aName').textContent = g.name; sound(); size(); fresh('look'); if (g.id === 'tackle') for (let i = 0; i < 90; i++) run.update(1 / 60); parts = []; floats = []; score = 0; $('aScore').textContent = '0'; last = 0; requestAnimationFrame(frame); intro(d === 'daily') }
   function close() { if (el.hidden) return; on = false; run = null; el.hidden = true; $('aCard').hidden = true; document.getElementById('site').hidden = false }
   if (window.STUART_TESTING) window.GX = { score: n => api('').add(n), finish, state: () => ({ on, paused, score, daily }), tick: n => { for (let i = 0; i < n && run && on; i++) run.update(1 / 60) } };
   return { card, page, play, close, periods, busy: () => on && score > 0 };

@@ -133,3 +133,4 @@ select,input[type=number]{font:400 17px Park,sans-serif;color:var(--ink);backgro
 /* emoji picker */
 .emos{border:1px solid var(--line);border-radius:10px;background:#fff;padding:8px;margin-top:8px;max-height:264px;overflow-y:auto;overscroll-behavior:contain}.emos>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr))}.emos>div+div{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}.emos button{font-size:26px;line-height:1;height:44px;background:none;border:0;border-radius:8px;padding:0;cursor:pointer}.emos button:hover{background:var(--wash)}
 .emo>.btn{gap:8px}
+.lvls{gap:6px;margin:6px 0 10px}.lvls .btn{min-width:46px;padding:0 10px;justify-content:center}
