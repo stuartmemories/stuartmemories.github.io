@@ -139,5 +139,5 @@ select,input[type=number]{font:400 17px Park,sans-serif;color:var(--ink);backgro
 #arcade .ranks small,#aName small{color:#d5e8e2;opacity:1}
 #menu b{color:#fff}
 /* menu lines never wrap; on phones the new-message counts sit on the corner of their button so the row stays one line */
-#menu a,#menu button{white-space:nowrap}
+#menu a,#menu button{white-space:nowrap}#menu{width:max-content}
 @media(max-width:600px){nav{position:relative}.more{position:static}nav>a,#more{position:relative}nav>a>b,#more>b{position:absolute;top:0;right:-4px;font-size:12px;line-height:18px;min-width:18px;padding:0 4px}#menu{right:0;max-width:100%}}
