@@ -14,7 +14,7 @@ window.Recipes = (() => {
     const s = [16, 12, 5, 10].map(d => [Math.round(r * d), d]).find(([n, d]) => Math.abs(n / d - r) < .004); return s && !w ? s.join('/') : String(+v.toFixed(2)) }
   const read = s => { s = s.trim(); if (s.includes('/')) { const [a, b] = s.split('/'); return a / b } const g = s.slice(-1); return val[g] ? (parseFloat(s) || 0) + val[g] : parseFloat(s) };
   const N = `(?:\\d+ ?[${G}]|[${G}]|\\d+\\/\\d+|\\d+(?:\\.\\d+)?)`, LINE = new RegExp(`^(${N})(?:( ?(?:-|–|to|or) ?)(${N}))?(?=\\D|$)(.*)$`);
-  const COUNT = /^(\s*)(cup|teaspoon|tablespoon|pound|ounce|can|clove|stick|slice|package|egg|onion|quart|pint|jar|box|bag)(s|es)?\b/i;
+  const COUNT = /^(\s*)(cup|teaspoon|tablespoon|pound|ounce|can|clove|stick|slice|package|egg(?! yolk| white)|onion|quart|pint|jar|box|bag)(s|es)?\b/i;
   function ingredient(t, k) {
     const line = pretty(t).replace(/^[-•*]\s*/, '').trim(), m = line.match(LINE);
     if (!m || /^\s?(x ?\d|["”%°]|-?inch|in\.)/i.test(m[4])) return { n: '', rest: line, v: 0, unit: '' };
@@ -155,7 +155,7 @@ window.Recipes = (() => {
   function leave() { for (const d of document.querySelectorAll('dialog.zoom')) d.close(); if (cooking) { cooking = false; awake(false) } busyForm = null; document.documentElement.classList.remove('printing') }
 
   const words = r => { const its = lines(r.items).map(l => { if (head(l)) return '\n' + pretty(l); const x = ingredient(l, scale); return '- ' + x.n + x.rest }), m = r.makes && ingredient(r.makes, scale);
-    return !its.length ? `${r.title}\nFrom the kitchen of ${r.cook || r.byName}${r.note ? '\n\n' + pretty(r.note) : ''}` : [`${r.title}`, `From the kitchen of ${r.cook || r.byName}`, m && 'Makes ' + m.n + m.rest, '', 'INGREDIENTS', ...its, '', 'WHAT TO DO', ...steps(r.steps).map((l, i) => `${i + 1}. ${l}`), ...(r.note ? ['', 'NOTES', pretty(r.note)] : [])].filter(x => x || x === '').join('\n') };
+    return !its.length ? `${r.title}\nFrom the kitchen of ${r.cook || r.byName}${r.note ? '\n\n' + pretty(r.note) : ''}` : [`${r.title}`, `From the kitchen of ${r.cook || r.byName}`, m && 'Makes ' + m.n + m.rest, '', 'INGREDIENTS', ...its, '', 'WHAT TO DO', ...(n => steps(r.steps).map(l => head(l) ? '\n' + l : `${++n}. ${l}`))(0), ...(r.note ? ['', 'NOTES', pretty(r.note)] : [])].filter(x => x || x === '').join('\n') };
   const send = (k, r) => share(k, r.title, words(r));
   async function share(k, title, text) { if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ title, text }); return } catch (e) { if (e && e.name === 'AbortError') return } } try { await navigator.clipboard.writeText(text); k.toast('Copied. Paste it into an email or text.') } catch (e) { k.toast('This browser would not copy it.') } }
 
