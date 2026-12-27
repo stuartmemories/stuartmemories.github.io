@@ -5,7 +5,7 @@
 //   Momentum 150  how much you have played lately; it fades by half each week, so nobody can coast
 window.Ranks = (() => {
   const LIST = window.ARCADE, DAY = 864e5, num = n => Math.round(n).toLocaleString('en-US');
-  const BOARDS = LIST.flatMap(g => (g.levels || [g]).map((l, i) => ({ id: l.id, g, i, name: g.levels ? `${g.name}, ${l.label}` : g.name, w: /easy$/.test(l.id) ? .8 : /medium$/.test(l.id) ? .9 : 1, href: `#g-${g.id}${g.levels ? '-size-' + i : ''}` }))), EVENTS = LIST.length + 1;
+  const BOARDS = LIST.flatMap(g => (g.levels || [g]).map((l, i) => ({ id: l.id, g, i, name: g.levels ? `${g.name}, ${l.label}` : g.name, w: l.label === 'easy' ? .8 : l.label === 'medium' ? .9 : 1, href: `#g-${g.id}${g.levels ? '-size-' + i : ''}` }))), EVENTS = LIST.length + 1;
   const TIERS = [[900, 'Legend of the Lake', '👑'], [750, 'Muskie', '💪'], [600, 'Northern Pike', '🐟'], [450, 'Walleye', '🎣'], [300, 'Perch', '🐠'], [150, 'Sunfish', '☀️'], [0, 'Minnow', '🫧']];
   const tier = r => TIERS.find(t => r >= t[0]);
   const noon = d => Date.parse(d + 'T12:00:00Z'), iso = t => new Date(t).toISOString().slice(0, 10), today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });

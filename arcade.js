@@ -7,7 +7,7 @@ window.ARCADE = (() => {
   const box = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h) };
 
   /* ---------- Tackle Box ---------- */
-  const TILES = ['#d9402b', '#2f9e5b', '#f0b429', '#2f7fd0', '#ee7d22', '#7b55c7'], S = 50, N = 8, TOP = 62;
+  const TILES = ['#d9402b', '#2f9e5b', '#f0b429', '#2f7fd0', '#ee7d22', '#7b55c7', '#d4508a'], S = 50, N = 8, TOP = 62;
   let art3 = null;
   function tiles() {
     if (art3) return art3;
@@ -23,6 +23,7 @@ window.ARCADE = (() => {
       if (t === 3) { c.ellipse(-2, 0, 12, 7.5, 0, 0, TAU); c.fill(); c.beginPath(); c.moveTo(7, 0); c.lineTo(16, -8); c.lineTo(16, 8); c.closePath(); c.fill(); c.fillStyle = '#174a80'; c.beginPath(); c.arc(-8, -1.5, 2, 0, TAU); c.fill() }
       if (t === 4) { c.moveTo(0, -15); c.bezierCurveTo(4, -7, 12, -3, 11, 5); c.bezierCurveTo(10, 13, -10, 13, -11, 5); c.bezierCurveTo(-11, 0, -7, -2, -6, -7); c.bezierCurveTo(-3, -5, -1, -8, 0, -15); c.fill(); c.fillStyle = '#c4500d'; c.beginPath(); c.ellipse(0, 6, 4, 5, 0, 0, TAU); c.fill() }
       if (t === 5) { c.arc(0, 0, 13, .35 * Math.PI, 1.65 * Math.PI); c.bezierCurveTo(-3, -6, -3, 6, 5.9, 11.6); c.fill() }
+      if (t === 6) { c.lineWidth = 6.5; c.moveTo(-14, 8); c.bezierCurveTo(-10, -6, -3, -6, -1, 2); c.bezierCurveTo(1, 10, 8, 10, 10, -3); c.stroke(); c.beginPath(); c.arc(10.5, -4.5, 4.6, 0, TAU); c.fill(); c.lineWidth = 1.6; c.strokeStyle = '#a3306a'; for (const [x, y] of [[-10.5, 1], [-6, -2.5], [3, 6], [7, 4]]) { c.beginPath(); c.moveTo(x - 2, y - 2); c.lineTo(x + 2, y + 2); c.stroke() } c.fillStyle = '#5c1238'; c.beginPath(); c.arc(11.8, -5.6, 1.3, 0, TAU); c.fill() } // worm (Hard only)
       return k });
   }
   function shade(h, k) { const n = parseInt(h.slice(1), 16), f = v => Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k); return `rgb(${f(n >> 16)},${f(n >> 8 & 255)},${f(n & 255)})` }
@@ -33,10 +34,13 @@ window.ARCADE = (() => {
   }
   const tackle = {
     id: 'tackle', name: 'Tackle Box', blurb: 'Swap neighbors to line up three or more. Big chains, big scores.', W: 400, H: 470, bg: ['#1b5a68', '#0c2f3a'],
-    how: ['Drag a tile, or tap two side by side, to swap them. Line up 3 or more of the same.', 'Four in a row makes a star tile. Match it to clear its whole row and column.', 'Five in a row gives you 2 extra moves. You start with 25.'],
+    // Medium keeps the game's original id, so the high scores set before levels existed stay as the Medium scores.
+    levels: [{ id: 'tackleeasy', label: 'easy', s: 'Easy', more: '5 kinds of tiles, 30 moves, quick hints', kinds: 5, moves: 30, hint: 4 }, { id: 'tackle', label: 'medium', s: 'Medium', more: '6 kinds of tiles, 25 moves', kinds: 6, moves: 25, hint: 7 }, { id: 'tacklehard', label: 'hard', s: 'Hard', more: '7 kinds of tiles (the worm joins in), 20 moves, no hints', kinds: 7, moves: 20, hint: 0 }], start: 1, levelAsk: 'How hard?',
+    how: ['Drag a tile, or tap two side by side, to swap them. Line up 3 or more of the same.', 'Four in a row makes a star tile. Match it to clear its whole row and column.', 'Five in a row gives you 2 extra moves.'],
     make(api) {
-      const rng = api.rng('board'), cols = [...Array(N)].map((_, i) => api.rng('col' + i)), pick = r => Math.floor(r() * 6);
-      const g = [...Array(N)].map(() => Array(N)); let moves = 25, phase = 'idle', t = 0, sel = null, from = null, sw = null, chain = 0, gone = [], idle = 0, cursor = null, last = null, ended = false;
+      const L = api.level || { kinds: 6, moves: 25, hint: 7 };
+      const rng = api.rng('board'), cols = [...Array(N)].map((_, i) => api.rng('col' + i)), pick = r => Math.floor(r() * L.kinds);
+      const g = [...Array(N)].map(() => Array(N)); let moves = L.moves, phase = 'idle', t = 0, sel = null, from = null, sw = null, chain = 0, gone = [], idle = 0, cursor = null, last = null, ended = false;
       for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) { let k; do k = pick(rng); while ((c > 1 && g[r][c - 1].t === k && g[r][c - 2].t === k) || (r > 1 && g[r - 1][c].t === k && g[r - 2][c].t === k)); g[r][c] = { t: k, dy: -(N - r) * 14 - 260, v: 0 } }
       phase = 'fall';
       const runs = () => { const out = []; for (const flip of [0, 1]) for (let a = 0; a < N; a++) { let s = 0; for (let b = 1; b <= N; b++) { const at = i => flip ? g[i][a] : g[a][i]; if (b < N && at(b).t === at(s).t) continue; if (b - s > 2) out.push([...Array(b - s)].map((_, i) => flip ? [s + i, a] : [a, s + i])); s = b } } return out };
@@ -63,7 +67,7 @@ window.ARCADE = (() => {
         draw(c, now) {
           text(c, String(Math.max(0, moves)), 20, 24, 30, moves < 6 ? '#ffb4a3' : '#fff', { a: 'left' }); text(c, moves === 1 ? 'move left' : 'moves left', 20, 48, 15, '#cfe3de', { a: 'left', w: 600 });
           c.save(); box(c, 0, TOP, 400, 400, 14); c.clip(); for (let r = 0; r < N; r++) for (let q = 0; q < N; q++) { c.fillStyle = (r + q) % 2 ? 'rgba(3,22,30,.5)' : 'rgba(3,22,30,.36)'; c.fillRect(q * S, TOP + r * S, S, S) }
-          const h = phase === 'idle' && idle > 7 && !ended ? hint() : null, dying = new Set(gone.map(([r, q]) => r * N + q));
+          const h = phase === 'idle' && L.hint && idle > L.hint && !ended ? hint() : null, dying = new Set(gone.map(([r, q]) => r * N + q));
           for (let r = 0; r < N; r++) for (let q = 0; q < N; q++) { const p = g[r][q]; if (!p) continue; let x = q * S, y = TOP + r * S + p.dy, k = 1, a = 1;
             if (phase === 'swap' && sw) { const f = 1 - ease(clamp(t / .16, 0, 1)); if (same([r, q], sw.a)) { x += (sw.b[1] - q) * S * f; y += (sw.b[0] - r) * S * f } if (same([r, q], sw.b)) { x += (sw.a[1] - q) * S * f; y += (sw.a[0] - r) * S * f } }
             if (phase === 'clear' && dying.has(r * N + q)) { const f = clamp(t / .24, 0, 1); k = f < .3 ? 1 + f * .5 : (1 - f) * 1.6; a = 1 - f * f }
