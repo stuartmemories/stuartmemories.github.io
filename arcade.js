@@ -92,20 +92,23 @@ window.ARCADE = (() => {
   function fly(c, x, y, a, ring) { c.save(); c.globalAlpha = a; if (ring) { c.strokeStyle = '#8fd0ff'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 8, 0, TAU); c.stroke() } else { const g = c.createRadialGradient(x, y, 1, x, y, 20); g.addColorStop(0, 'rgba(255,226,110,.75)'); g.addColorStop(1, 'rgba(255,206,60,0)'); c.fillStyle = g; c.fillRect(x - 20, y - 20, 40, 40); c.fillStyle = '#fff3b8'; c.beginPath(); c.arc(x, y, 6.5, 0, TAU); c.fill() } c.restore() }
   const firefly = {
     id: 'firefly', name: 'Firefly Count', blurb: 'Fireflies light up for a blink. How many did you see?', W: 400, H: 560, bg: ['#0b1533', '#081426'],
+    // Medium keeps the game's original id, so the high scores set before levels existed stay as the Medium scores.
+    levels: [{ id: 'fireflyeasy', label: 'easy', s: 'Easy', more: 'fewer fireflies that glow longer; blue rings from round 11', base: 1, grow: .6, cap: 30, ring: 11, s0: 1.6, ds: .05, smin: .6 }, { id: 'firefly', label: 'medium', s: 'Medium', more: 'the classic game; blue rings from round 7', base: 2, grow: .9, cap: 40, ring: 7, s0: 1.15, ds: .055, smin: .35 }, { id: 'fireflyhard', label: 'hard', s: 'Hard', more: 'more fireflies, quicker blinks; blue rings from round 4', base: 3, grow: 1.1, cap: 46, ring: 4, s0: .95, ds: .06, smin: .25 }], start: 1, levelAsk: 'How hard?',
     how: ['Fireflies glow for a moment, then go dark. Tap how many you saw.', 'Every round has more of them, for less time. A quick answer earns a bonus.', 'Later on, blue rings show up too. Count only the gold fireflies. Three misses and you are done.'],
     make(api) {
+      const L = api.level || { base: 2, grow: .9, cap: 40, ring: 7, s0: 1.15, ds: .055, smin: .35 };
       const rng = api.rng('flies'); let round = 0, lives = 3, phase = '', t = 0, dots = [], n = 0, opts = [], picked = -1, focus = -1, show = 1;
-      function next() { round++; n = Math.min(40, 2 + Math.floor(round * .9) + Math.floor(rng() * (3 + round / 3))); const extra = round > 6 ? Math.min(14, Math.floor(rng() * 4) + Math.floor(round / 3)) : 0; dots = []; let gap = 36;
+      function next() { round++; n = Math.min(L.cap, L.base + Math.floor(round * L.grow) + Math.floor(rng() * (3 + round / 3))); const extra = round >= L.ring ? Math.min(14, Math.floor(rng() * 4) + Math.floor(round / 3)) : 0; dots = []; let gap = 36;
         while (dots.length < n + extra) { let ok = false; for (let i = 0; i < 60 && !ok; i++) { const x = 28 + rng() * 344, y = 70 + rng() * 262; if (dots.every(d => Math.hypot(d.x - x, d.y - y) > gap)) { dots.push({ x, y, ring: dots.length >= n }); ok = true } } if (!ok) gap *= .92 }
-        const lo = Math.max(1, n - Math.floor(rng() * 4)); opts = [0, 1, 2, 3].map(i => lo + i); show = Math.max(.35, 1.15 - round * .055); picked = -1; focus = -1; phase = 'ready'; t = 0 }
+        const lo = Math.max(1, n - Math.floor(rng() * 4)); opts = [0, 1, 2, 3].map(i => lo + i); show = Math.max(L.smin, L.s0 - round * L.ds); picked = -1; focus = -1; phase = 'ready'; t = 0 }
       function answer(i) { if (phase !== 'ask') return; picked = i; const right = opts[i] === n; if (right) { const pts = n * 10 + Math.round(Math.max(0, 1 - t / 5) * 50); api.add(pts); api.float('+' + pts, 200, 210, 40); api.sfx('good'); for (const d of dots) if (!d.ring) api.burst(d.x, d.y, '#ffe27a', 2) } else { lives--; api.sfx('bad') } phase = 'result'; t = 0 }
       next(); if (window.STUART_TESTING) window.TF = { get: () => ({ phase, n, opts, round, lives, shown: dots.filter(d => !d.ring).length }), answer };
       const at = i => [14 + i * 95, 448, 87, 88];
       return {
-        update(dt) { t += dt; if (phase === 'ready' && t > (round === 1 || round === 7 ? 1.7 : .95)) { phase = 'show'; t = 0; api.sfx('blink') } else if (phase === 'show' && t > show) { phase = 'ask'; t = 0 } else if (phase === 'result' && t > (picked >= 0 && opts[picked] === n ? .95 : 1.9)) { if (lives <= 0) { phase = 'end'; api.over() } else next() } },
+        update(dt) { t += dt; if (phase === 'ready' && t > (round === 1 || round === L.ring ? 1.7 : .95)) { phase = 'show'; t = 0; api.sfx('blink') } else if (phase === 'show' && t > show) { phase = 'ask'; t = 0 } else if (phase === 'result' && t > (picked >= 0 && opts[picked] === n ? .95 : 1.9)) { if (lives <= 0) { phase = 'end'; api.over() } else next() } },
         draw(c, now) {
           night(c, SKY + 20, now); text(c, 'Round ' + round, 16, 24, 20, '#fff', { a: 'left' }); for (let i = 0; i < 3; i++) fly(c, 330 + i * 26, 24, i < lives ? 1 : .15);
-          if (phase === 'ready') { text(c, round === 7 ? 'New trick!' : 'Watch closely', 200, 180, 34, '#fff'); if (round >= 7) text(c, 'Count the gold ones, not the blue rings', 200, 220, 19, '#bfe2ff', { w: 600 }) }
+          if (phase === 'ready') { text(c, round === L.ring ? 'New trick!' : 'Watch closely', 200, 180, 34, '#fff'); if (round >= L.ring) text(c, 'Count the gold ones, not the blue rings', 200, 220, 19, '#bfe2ff', { w: 600 }) }
           if (phase === 'show') { const a = clamp(t / .07, 0, 1) * clamp((show - t) / .07, 0, 1); for (const d of dots) fly(c, d.x, d.y, a, d.ring) }
           if (phase === 'ask') { text(c, dots.some(d => d.ring) ? 'How many gold ones?' : 'How many?', 200, 190, 36, '#fff'); c.fillStyle = 'rgba(255,255,255,.15)'; box(c, 100, 226, 200, 8, 4); c.fill(); c.fillStyle = '#ffd95e'; box(c, 100, 226, 200 * Math.max(0, 1 - t / 5), 8, 4); c.fill() }
           if (phase === 'result' || phase === 'end') { const ok = opts[picked] === n; for (const d of dots) fly(c, d.x, d.y, d.ring ? .5 : 1, d.ring); if (!ok) { c.fillStyle = 'rgba(8,20,38,.9)'; box(c, 90, 180, 220, 56, 14); c.fill(); text(c, `There were ${n}`, 200, 209, 28, '#fff') } }
@@ -144,17 +147,19 @@ window.ARCADE = (() => {
   }
   const loonDive = {
     id: 'loon', name: 'Loon Dive', blurb: 'Tap to dive under the dock and over the rocks. One bump ends it.', W: 400, H: 600, bg: ['#9fd3ea', '#a98b53'],
+    levels: [{ id: 'looneasy', label: 'easy', s: 'Easy', more: 'slower swimming and bigger gaps', g0: 215, gd: 1.5, gmin: 160, space: 250, v0: 110, vg: 1.6, vmax: 195 }, { id: 'loon', label: 'medium', s: 'Medium', more: 'the classic dive', g0: 190, gd: 2, gmin: 132, space: 225, v0: 132, vg: 2.2, vmax: 235 }, { id: 'loonhard', label: 'hard', s: 'Hard', more: 'faster, tighter gaps, docks closer together', g0: 172, gd: 2.2, gmin: 118, space: 210, v0: 150, vg: 2.6, vmax: 270 }], start: 1, levelAsk: 'How hard?',
     how: ['A loon always floats back up. Tap, click or press the space bar to push it down.', 'Swim through the gaps between the docks and the rocks: 10 points each. Fish are worth 5.', 'It keeps getting faster. One bump and the dive is over.'],
     make(api) {
+      const L = api.level || { g0: 190, gd: 2, gmin: 132, space: 225, v0: 132, vg: 2.2, vmax: 235 };
       const rng = api.rng('lake'); let y = SURF + 2, vy = 0, off = 0, on = false, dead = 0, t = 0, mid = 280, count = 0, acc = 0, bub = 0; const gates = [], food = [];
-      function spawn() { const x = (gates.length ? gates[gates.length - 1].x : 330) + 225, i = count++, gap = Math.max(132, 190 - i * 2); mid = clamp(mid + (rng() * 2 - 1) * 175, 175, 465); gates.push({ x, top: mid - gap / 2, bot: mid + gap / 2, done: false }); const fr = rng(), fy = rng(); if (fr < .6) food.push({ x: x + 28 + 112, y: 130 + fy * 370 }) }
+      function spawn() { const x = (gates.length ? gates[gates.length - 1].x : 330) + L.space, i = count++, gap = Math.max(L.gmin, L.g0 - i * L.gd); mid = clamp(mid + (rng() * 2 - 1) * 175, 175, 465); gates.push({ x, top: mid - gap / 2, bot: mid + gap / 2, done: false }); const fr = rng(), fy = rng(); if (fr < .6) food.push({ x: x + 28 + 112, y: 130 + fy * 370 }) }
       for (let i = 0; i < 4; i++) spawn(); if (window.STUART_TESTING) window.TL = { get: () => ({ y, vy, dead, on, off, gates, count }), push: () => push() };
       function push() { if (dead) return; if (!on) on = true; vy = 285; api.sfx('dive'); api.burst(LX - 20, y, '#d8f6f8', 3) }
       function hit() { if (dead) return; dead = .001; api.sfx('bad'); api.burst(LX, y, '#ffffff', 22); vy = -60 }
       function step(dt) {
         if (dead) { dead += dt; y += (SURF + 4 - y) * dt * 1.6; if (dead > 1.1 && dead < 50) { dead = 99; api.over() } return }
         if (!on) { y = SURF + 2 + Math.sin(t * 2.4) * 3; return }
-        const sp = Math.min(235, 132 + count * 2.2); off += sp * dt; vy = Math.max(-265, vy - 820 * dt); y += vy * dt; if (y < SURF + 2) { y = SURF + 2; vy = Math.max(0, vy) } if (y > BED - 10) return hit();
+        const sp = Math.min(L.vmax, L.v0 + count * L.vg); off += sp * dt; vy = Math.max(-265, vy - 820 * dt); y += vy * dt; if (y < SURF + 2) { y = SURF + 2; vy = Math.max(0, vy) } if (y > BED - 10) return hit();
         for (const q of gates) { q.x -= sp * dt; const dx = LX + 6; if (dx + 26 > q.x && dx - 24 < q.x + 56 && (y - 9 < q.top || y + 10 > q.bot)) return hit(); if (!q.done && q.x + 56 < LX - 20) { q.done = true; api.add(10); api.float('+10', LX + 30, y - 34, 24); api.sfx('good', 1) } }
         for (const f of food) { f.x -= sp * dt; if (!f.ate && Math.abs(f.x - LX - 14) < 34 && Math.abs(f.y - y) < 24) { f.ate = true; api.add(5); api.float('+5', f.x, f.y - 14, 22, '#ffe0a0'); api.sfx('pop', 3) } }
         while (gates[0].x < -90) { gates.shift(); spawn() } while (food[0] && (food[0].x < -40 || food[0].ate)) food.shift(); bub += dt; if (bub > .35) { bub = 0; api.burst(LX + 40, y - 6, '#d8f6f8', 1) }

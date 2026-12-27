@@ -26,16 +26,19 @@
   }
   const stacker = {
     id: 'stacker', name: 'Dock Stacker', blurb: 'Drop each deck on the last one. Miss the edge and it gets sawed off.', W: 400, H: 600, bg: ['#7cc4e8', '#155468'],
+    // Medium keeps the game's original id, so the high scores set before levels existed stay as the Medium scores.
+    levels: [{ id: 'stackereasy', label: 'easy', s: 'Easy', more: 'slower decks, roomier perfect drops', v0: 100, vg: 3, vmax: 250, perfect: 7 }, { id: 'stacker', label: 'medium', s: 'Medium', more: 'the classic stack', v0: 135, vg: 4.2, vmax: 330, perfect: 4.5 }, { id: 'stackerhard', label: 'hard', s: 'Hard', more: 'faster decks, perfect drops must be spot on', v0: 165, vg: 5.2, vmax: 400, perfect: 3.5 }], start: 1, levelAsk: 'How hard?',
     how: ['A deck slides back and forth. Tap, click or press the space bar to drop it.', 'Whatever hangs over the edge falls in the lake, so the next deck is smaller. Each deck is worth 10.', 'Line it up perfectly for a bonus. Three perfect drops in a row and it starts growing back.'],
     make(api) {
+      const L = api.level || { v0: 135, vg: 4.2, vmax: 330, perfect: 4.5 };
       const rng = api.rng('dock'), done = [{ x: 0, z: 0, w: BASE, d: BASE, y: 0, k: 0 }]; let cur = null, t = 0, dir = 1, streak = 0, cam = 0, bits = [], over = 0, acc = 0, glow = 0;
       const top = () => done[done.length - 1];
-      function next() { const b = top(), n = done.length, ax = n % 2 ? 'x' : 'z', side = rng() < .5 ? -1 : 1; cur = { x: b.x, z: b.z, w: b.w, d: b.d, y: n * H, k: n, ax, v: Math.min(330, 135 + n * 4.2) * (.9 + rng() * .2) }; cur[ax] = b[ax] + side * 175; dir = -side }
+      function next() { const b = top(), n = done.length, ax = n % 2 ? 'x' : 'z', side = rng() < .5 ? -1 : 1; cur = { x: b.x, z: b.z, w: b.w, d: b.d, y: n * H, k: n, ax, v: Math.min(L.vmax, L.v0 + n * L.vg) * (.9 + rng() * .2) }; cur[ax] = b[ax] + side * 175; dir = -side }
       next();
       function drop() {
         if (over || !cur) return; const b = top(), ax = cur.ax, s = ax === 'x' ? 'w' : 'd', off = cur[ax] - b[ax], left = b[s] - Math.abs(off), at = () => [200 + (cur.x - cur.z) * KX, base() + (cur.x + cur.z) * KY - cur.y - H];
         if (left <= 0) { bits.push({ ...cur, vy: 0, vr: Math.sign(off) * 1.5, rot: 0, t: 0 }); cur = null; over = .001; api.sfx('bad'); return }
-        if (Math.abs(off) < 4.5) { cur[ax] = b[ax]; streak++; if (streak >= 3 && cur[s] < BASE) { cur[s] = Math.min(BASE, cur[s] + 9) } const pts = 10 + Math.min(streak, 5) * 5; api.add(pts); const [x, y] = at(); api.float(streak > 1 ? `Perfect x${streak}! +${pts}` : `Perfect! +${pts}`, x, y - 26, 26, '#ffe27a'); api.sfx('pop', streak + 1); glow = 1 }
+        if (Math.abs(off) < L.perfect) { cur[ax] = b[ax]; streak++; if (streak >= 3 && cur[s] < BASE) { cur[s] = Math.min(BASE, cur[s] + 9) } const pts = 10 + Math.min(streak, 5) * 5; api.add(pts); const [x, y] = at(); api.float(streak > 1 ? `Perfect x${streak}! +${pts}` : `Perfect! +${pts}`, x, y - 26, 26, '#ffe27a'); api.sfx('pop', streak + 1); glow = 1 }
         else { streak = 0; const cut = Math.abs(off), sg = Math.sign(off); bits.push({ ...cur, [s]: cut, [ax]: b[ax] + sg * (b[s] / 2 + cut / 2), vy: 0, vr: sg * 1.6, rot: 0, t: 0 }); cur[s] = left; cur[ax] = b[ax] + off / 2; api.add(10); const [x, y] = at(); api.float('+10', x, y - 20, 22); api.sfx('land'); api.sfx('swap') }
         delete cur.v; done.push(cur); next();
       }

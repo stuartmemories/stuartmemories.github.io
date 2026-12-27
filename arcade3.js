@@ -24,10 +24,13 @@
   const OK = .2, NEAR = .36;
   const hoops = {
     id: 'hoops', name: 'Free Throws', blurb: 'Two taps to a shot: one for aim, one for power. Three misses and you sit.', W: 400, H: 600, bg: ['#34437f', '#4b505c'],
+    // Medium keeps the game's original id, so the high scores set before levels existed stay as the Medium scores.
+    levels: [{ id: 'hoopseasy', label: 'easy', s: 'Easy', more: 'slower meters, a bigger green zone; the hoop moves after 14 baskets', sp0: .8, spg: .03, spmax: 1.6, ok: .25, near: .42, move: 14 }, { id: 'hoops', label: 'medium', s: 'Medium', more: 'the classic shootout; the hoop moves after 8 baskets', sp0: 1, spg: .045, spmax: 2.1, ok: .2, near: .36, move: 8 }, { id: 'hoopshard', label: 'hard', s: 'Hard', more: 'faster meters, a smaller green zone; the hoop moves after 4 baskets', sp0: 1.2, spg: .055, spmax: 2.4, ok: .16, near: .3, move: 4 }], start: 1, levelAsk: 'How hard?',
     how: ['First tap stops the arrow, so tap when it points straight at the hoop.', 'Second tap stops the power bar. Aim for the green. On a keyboard, use the space bar.', 'A basket is 10, a swish is 20, and streaks add more. Later the hoop starts to move. Three misses ends it.'],
     make(api) {
+      const L = api.level || { sp0: 1, spg: .045, spmax: 2.1, ok: .2, near: .36, move: 8 }, OK = L.ok, NEAR = L.near;
       const rng = api.rng('hoop'), phase0 = rng() * TAU, wob = [...Array(200)].map(() => [rng() < .5 ? -1 : 1, .92 + rng() * .16]); let st = 'aim', t = 0, T = 0, made = 0, shots = 0, lives = 3, streak = 0, a = 0, p = 0, hx = BX, fly = null, sway = 0, acc = 0, mt = phase0;
-      const speed = () => Math.min(2.1, 1 + made * .045) * wob[shots % 200][1], needle = () => Math.sin(t * 2.5 * speed()) * wob[shots % 200][0], bar = () => 1 - Math.abs(1 - (t * .95 * speed()) % 2);
+      const speed = () => Math.min(L.spmax, L.sp0 + made * L.spg) * wob[shots % 200][1], needle = () => Math.sin(t * 2.5 * speed()) * wob[shots % 200][0], bar = () => 1 - Math.abs(1 - (t * .95 * speed()) % 2);
       function shoot() {
         const ex = a * 150, ep = p, ax = Math.abs(a), ap = Math.abs(p); let how; if (ax < OK * .45 && ap < OK * .5) how = 'swish'; else if (ax < OK && ap < OK) how = 'in'; else if (p > 0 && p < NEAR && ax < OK * .7) how = 'bank'; else if (ax < NEAR && ap < NEAR) how = 'rim'; else how = p > 0 && ax < .55 ? 'board' : 'air';
         fly = { how, ex, ep, t: 0, done: false, x: BX, y: BY, r: 40, rot: 0 }; st = 'fly'; shots++; api.sfx('dive');
@@ -39,7 +42,7 @@
         else { lives--; streak = 0; api.sfx('bad'); const s = f.how === 'air' ? 'Air ball!' : f.ep > .1 ? 'Too long' : f.ep < -.1 ? 'Too short' : f.ex > 0 ? 'Just right of it' : 'Just left of it'; api.say(s) }
       }
       function step(dt) {
-        t += dt; T += dt; sway = Math.max(0, sway - dt * 1.7); if (made >= 8 && st !== 'fly') mt += dt * Math.min(1.9, .8 + (made - 8) * .05); const goal = made >= 8 ? BX + Math.sin(mt) * Math.min(95, 40 + (made - 8) * 5) : BX; if (st !== 'fly') hx += (goal - hx) * Math.min(1, dt * 6);
+        t += dt; T += dt; sway = Math.max(0, sway - dt * 1.7); if (made >= L.move && st !== 'fly') mt += dt * Math.min(1.9, .8 + (made - L.move) * .05); const goal = made >= L.move ? BX + Math.sin(mt) * Math.min(95, 40 + (made - L.move) * 5) : BX; if (st !== 'fly') hx += (goal - hx) * Math.min(1, dt * 6);
         if (st !== 'fly') return; const f = fly; f.t += dt; f.rot -= dt * 7; const D = .92, u = Math.min(1, f.t / D), tx = hx + (f.how === 'swish' ? f.ex * .3 : f.how === 'bank' ? f.ex * .4 : f.ex), hit = f.how === 'board' || f.how === 'bank' ? -46 : f.how === 'air' ? (f.ep < 0 ? 34 : -70) : f.how === 'rim' ? -14 : -4;
         if (u < 1) { f.x = mix(BX, tx, u); f.y = mix(BY, RY + hit, u) - 4 * u * (1 - u) * 190; f.r = mix(40, 18, u); f.up = u < .62; return }
         const v = f.t - D; f.up = false; if (!f.hit) { f.hit = true; if (f.how !== 'swish' && f.how !== 'air') api.sfx('rim') }
@@ -86,13 +89,15 @@
     { n: 'Sand and Slide', out: [[80, 90], [320, 90], [320, 540], [80, 540]], tee: [260, 490], cup: [150, 150], hill: [80, 300, 240, 100, 140, 0], sand: [[270, 200, 44, 34]] }
   ];
   const PAY = [0, 100, 60, 35, 20, 10], BR = 7.5, MAXV = 720;
+  // how forgiving the greens are: cup size, how it pulls a ball in, how hard hills push. Each putting level sets its own.
+  const TUNE0 = { cup: 11, cupV: 330, pull: 16, pullV: 420, hill: 1.05 }; let TUNE = TUNE0;
   const flip = (h, on) => { if (!on) return h; const X = x => 400 - x, m = k => h[k] && h[k].map(q => [X(q[0]), ...q.slice(1)]); return { ...h, out: h.out.map(([x, y]) => [X(x), y]), tee: [X(h.tee[0]), h.tee[1]], cup: [X(h.cup[0]), h.cup[1]], rocks: m('rocks'), sand: m('sand'), water: m('water'), logs: h.logs && h.logs.map(([x, y, w, q]) => [400 - x - w, y, w, q]), hill: h.hill && [400 - h.hill[0] - h.hill[2], h.hill[1], h.hill[2], h.hill[3], -h.hill[4], h.hill[5]], boat: h.boat && [400 - h.boat[0] - h.boat[2], ...h.boat.slice(1)] } };
   const inEl = (e, x, y) => ((x - e[0]) / e[2]) ** 2 + ((y - e[1]) / e[3]) ** 2 < 1, boatAt = (h, t) => { const b = h.boat; return [b[0] + Math.sin(t / b[5] * TAU) * b[4], b[1], b[2], b[3]] };
   /* one small step of the ball; says 'cup', 'wet', 'stop' or, on a bounce, 'hit' */
   function roll(h, b, dt, t) {
     let say = ''; const sp = Math.hypot(b.vx, b.vy), sand = (h.sand || []).some(e => inEl(e, b.x, b.y)), drag = (sand ? 900 : 125) + sp * .55, on = h.hill && b.x > h.hill[0] && b.x < h.hill[0] + h.hill[2] && b.y > h.hill[1] && b.y < h.hill[1] + h.hill[3];
-    if (sp > 0) { const n = Math.max(0, sp - drag * dt); b.vx *= n / sp; b.vy *= n / sp } if (on && !sand) { b.vx += h.hill[4] * dt * 1.05; b.vy += h.hill[5] * dt * 1.05 }
-    const cx = h.cup[0] - b.x, cy = h.cup[1] - b.y, cd = Math.hypot(cx, cy); if (cd < 11 && sp < 330) return 'cup'; if (cd < 16 && sp < 420 && cd > 0) { b.vx += cx / cd * 900 * dt; b.vy += cy / cd * 900 * dt }
+    if (sp > 0) { const n = Math.max(0, sp - drag * dt); b.vx *= n / sp; b.vy *= n / sp } if (on && !sand) { b.vx += h.hill[4] * dt * TUNE.hill; b.vy += h.hill[5] * dt * TUNE.hill }
+    const cx = h.cup[0] - b.x, cy = h.cup[1] - b.y, cd = Math.hypot(cx, cy); if (cd < TUNE.cup && sp < TUNE.cupV) return 'cup'; if (cd < TUNE.pull && sp < TUNE.pullV && cd > 0) { b.vx += cx / cd * 900 * dt; b.vy += cy / cd * 900 * dt }
     b.x += b.vx * dt; b.y += b.vy * dt; const bounce = (nx, ny, over, keep = .74, wx = 0) => { b.x += nx * over; b.y += ny * over; const v = (b.vx - wx) * nx + b.vy * ny; if (v < 0) { b.vx -= (1 + keep) * v * nx; b.vy -= (1 + keep) * v * ny; if (v < -30) say = 'hit' } };
     const o = h.out; for (let i = 0; i < o.length; i++) { const [ax, ay] = o[i], [bx, by] = o[(i + 1) % o.length], ex = bx - ax, ey = by - ay, k = clamp(((b.x - ax) * ex + (b.y - ay) * ey) / (ex * ex + ey * ey), 0, 1), dx = b.x - ax - ex * k, dy = b.y - ay - ey * k, d = Math.hypot(dx, dy); if (d < BR && d > 0) bounce(dx / d, dy / d, BR - d) }
     for (const [x, y, r] of h.rocks || []) { const dx = b.x - x, dy = b.y - y, d = Math.hypot(dx, dy); if (d < r + BR && d > 0) bounce(dx / d, dy / d, r + BR - d, .85) }
@@ -108,7 +113,7 @@
     for (const [x, y, a, b] of h.water || []) { c.fillStyle = '#3b8f52'; c.beginPath(); c.ellipse(x, y, a + 4, b + 4, 0, 0, TAU); c.fill(); const g = c.createLinearGradient(0, y - b, 0, y + b); g.addColorStop(0, '#2f8fb0'); g.addColorStop(1, '#5cc0d6'); c.fillStyle = g; c.beginPath(); c.ellipse(x, y, a, b, 0, 0, TAU); c.fill(); c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 2; for (let i = -1; i < 2; i++) { const s = Math.sin(t * 1.4 + i) * 5; c.beginPath(); c.moveTo(x - a * .4 + s, y + i * b * .42); c.quadraticCurveTo(x + s, y + i * b * .42 - 5, x + a * .4 + s, y + i * b * .42); c.stroke() } } c.restore();
     for (const [x, y, w, q] of h.logs || []) { c.fillStyle = 'rgba(0,40,20,.35)'; box(c, x + 2, y + 5, w, q, 9); c.fill(); const g = c.createLinearGradient(0, y, 0, y + q); g.addColorStop(0, '#b67d4b'); g.addColorStop(1, '#74481f'); c.fillStyle = g; box(c, x, y, w, q, 7); c.fill(); c.strokeStyle = 'rgba(60,30,8,.45)'; c.lineWidth = 1.5; for (let i = 0; i < w / 40; i++) { c.beginPath(); c.moveTo(x + 10 + i * 40, y + 7 + i % 2 * 6); c.lineTo(x + 32 + i * 40, y + 7 + i % 2 * 6); c.stroke() } }
     for (const [x, y, r] of h.rocks || []) { c.fillStyle = 'rgba(0,40,20,.35)'; c.beginPath(); c.ellipse(x + 3, y + 5, r, r, 0, 0, TAU); c.fill(); const g = c.createRadialGradient(x - r * .4, y - r * .4, 1, x, y, r); g.addColorStop(0, '#c3cbd0'); g.addColorStop(1, '#6d7a83'); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill() }
-    c.fillStyle = '#123022'; c.beginPath(); c.arc(...h.cup, 11.5, 0, TAU); c.fill(); c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1.5; c.stroke();
+    c.fillStyle = '#123022'; c.beginPath(); c.arc(...h.cup, TUNE.cup + .5, 0, TAU); c.fill(); c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1.5; c.stroke();
     if (h.boat) { const [x, y, w, q] = boatAt(h, t); c.fillStyle = 'rgba(0,40,20,.35)'; c.beginPath(); c.ellipse(x + w / 2 + 2, y + q / 2 + 6, w / 2, q / 2, 0, 0, TAU); c.fill(); c.fillStyle = '#c7402a'; c.beginPath(); c.moveTo(x, y + q / 2); c.quadraticCurveTo(x + w / 2, y - q * .55, x + w, y + q / 2); c.quadraticCurveTo(x + w / 2, y + q * 1.55, x, y + q / 2); c.fill(); c.fillStyle = '#7d2415'; c.beginPath(); c.ellipse(x + w / 2, y + q / 2, w * .34, q * .27, 0, 0, TAU); c.fill(); c.fillStyle = '#e0b07a'; c.fillRect(x + w * .36, y + 5, 5, q - 10); c.fillRect(x + w * .6, y + 5, 5, q - 10) }
   }
   function flag(c, h, t, a = 1) { const [x, y] = h.cup; c.globalAlpha = a; c.strokeStyle = '#f4f4ef'; c.lineWidth = 3; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - 52); c.stroke(); c.fillStyle = '#e2452e'; c.beginPath(); c.moveTo(x, y - 52); c.quadraticCurveTo(x + 17, y - 54 + Math.sin(t * 4) * 3, x + 31, y - 43 + Math.sin(t * 4) * 3); c.lineTo(x, y - 33); c.fill(); c.globalAlpha = 1 }
@@ -116,8 +121,11 @@
   const golf = (c, x, y, r = BR) => { c.fillStyle = 'rgba(0,40,20,.4)'; c.beginPath(); c.arc(x + 2, y + 3, r, 0, TAU); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.fillStyle = 'rgba(120,140,140,.35)'; c.beginPath(); c.arc(x + r * .25, y + r * .3, r * .6, 0, TAU); c.fill() };
   const putting = {
     id: 'putting', name: 'Lakeside Putting', blurb: 'Nine holes by the lake. Pull back, let go and hope.', W: 400, H: 600, bg: ['#2d7f4b', '#174a31'], hold: true,
+    // Medium keeps the game's original id, so the high scores set before levels existed stay as the Medium scores.
+    levels: [{ id: 'puttingeasy', label: 'easy', s: 'Easy', more: 'a bigger cup that pulls the ball in, gentler hills', tune: { cup: 14, cupV: 400, pull: 22, pullV: 520, hill: .6 } }, { id: 'putting', label: 'medium', s: 'Medium', more: 'the classic nine holes', tune: TUNE0 }, { id: 'puttinghard', label: 'hard', s: 'Hard', more: 'a smaller cup, steeper hills', tune: { cup: 9, cupV: 280, pull: 13, pullV: 360, hill: 1.4 } }], start: 1, levelAsk: 'How hard?',
     how: ['Touch anywhere, pull back like a slingshot, and let go. Pull farther to hit harder.', 'A hole in one is 100 points, then 60, 35, 20 and 10. After five strokes, you move on.', 'White arrows show which way a hill pushes. Water costs a stroke. On a keyboard, use the arrow keys and the space bar.'],
     make(api) {
+      TUNE = (api.level && api.level.tune) || TUNE0;
       const rng = api.rng('course'), pool = HOLES.map((h, i) => i).slice(1); for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1));[pool[i], pool[j]] = [pool[j], pool[i]] } const course = [0, ...pool.slice(0, 8)].map(i => flip(HOLES[i], rng() < .5));
       let k = -1, h = null, b = null, st = 'aim', strokes = 0, t = 0, wait = 0, drag = null, ang = -Math.PI / 2, pow = .45, keys = false, last = null, acc = 0, trail = [], aces = 0, card = [], intro = 0, ended = false;
       function next() { k++; if (k >= 9) { ended = true; k = 8; api.over(); return } h = course[k]; b = { x: h.tee[0], y: h.tee[1], vx: 0, vy: 0 }; strokes = 0; st = 'aim'; trail = []; ang = Math.atan2(h.cup[1] - b.y, h.cup[0] - b.x); pow = .45; intro = 1.6 }
