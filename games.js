@@ -31,7 +31,7 @@ window.Games = (() => {
   /* the Games page */
   let tab = 0;
   function page(k) {
-    k.view.innerHTML = `<h1>Games</h1><p class="lede">Gather a crowd, or go it alone and chase the family high scores.</p>
+    k.view.innerHTML = `<h1>Games</h1><p class="lede">Gather a crowd, or go it alone and chase the family high scores. Every solo game feeds the <a href="#rankings">power rankings</a>.</p>
     <section class="together"><div><h2>Play together</h2><p><b>Round the Table</b> has card games, dice, trivia and party games. Everyone plays on their own phone, tablet or laptop, and the game can go up on the TV.</p><p>One person taps <b>Host a game</b>. Everyone else taps <b>Join a game</b>. Friends who are not on the family list can play too.</p></div><a class="btn go" href="${RTT}" target="_blank" rel="noopener">Open Round the Table</a></section>
     <h2>Play solo</h2><p class="lede">Every score counts toward this week and all time. The daily challenge deals everyone the same game, and you get one try.</p>
     <div class="shelf solo">${LIST.map(g => { const q = lv(g), t = table(k, q.id, 0)[0], m = mine(k, q.id, 0), d = mine(k, q.id, 2); return `<article class="pz"><a href="#g-${g.id}"><canvas width="800" height="500" data-art="${g.id}" aria-hidden="true"></canvas><h3>${g.name}</h3></a><p>${g.blurb}</p>${g.levels ? `<p style="margin-bottom:0">${g.levelAsk}</p>${sizes(g, g.levels.indexOf(q))}` : ''}<p class="best">${g.levels ? `<small>${about(q)}</small><br>` : ''}${t ? `High score${g.levels ? ` on ${q.label}` : ''}: ${k.esc(t.byName)}, ${num(t.score)}${aid(t) ? ` <small>(${aid(t)})</small>` : ''}` : `No high score${g.levels ? ` on ${q.label}` : ''} yet`}${m ? `<br><small>Your best: ${num(m.score)}. Played ${num(m.plays)} ${m.plays === 1 ? 'time' : 'times'}</small>` : ''}</p><div class="seg"><a class="btn go" href="#g-${g.id}">Play</a>${d ? `<span class="btn done">Today: ${num(d.score)}</span>` : `<a class="btn" href="#g-${g.id}-daily">Daily challenge</a>`}</div></article>` }).join('')}</div>
@@ -100,7 +100,7 @@ window.Games = (() => {
   async function save() {
     const id = lv(G).id, top = table(K, id, 0)[0], [a, w] = periods(), x = { game: id, score, ...(G.help && run && run.helped ? { help: Math.min(99, run.helped()) } : {}), periods: daily ? [a, w, 'd' + day] : [a, w] };
     if (top && top.by !== K.me.id && score > top.score) x.beat = { beat: top.byName, beatId: top.by, beatAt: Date.now() };
-    await K.store.saveScore(x); saved = true; await K.reload();
+    await K.store.saveScore(x); saved = true; Ranks.stale(); await K.reload();
   }
   async function finish() {
     if (!on) return; on = false; const game = G, my = run, pts = score, was = daily, size = lv(G), top = table(K, size.id, 0)[0], old = mine(K, size.id, 0);

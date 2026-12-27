@@ -233,6 +233,17 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['at', 'state']) && request.resource.data.at is int
         && short(request.resource.data.state, 60000);
     }
+    // Power rankings, one copy per day, only so the page can show who moved. The rating itself is always worked out
+    // fresh from the scores, so this is just a memory. A day's copy locks once it is two days old.
+    match /ranks/{id} {
+      allow read: if member();
+      allow create, update: if member() && id.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && request.resource.data.keys().hasOnly(['at', 'list']) && request.resource.data.at is int
+        && math.abs(request.resource.data.at - request.time.toMillis()) < 172800000
+        && short(request.resource.data.list, 8000)
+        && (resource == null || resource.data.at > request.time.toMillis() - 172800000);
+      allow delete: if admin();
+    }
     match /solves/{id} {
       allow read: if member();
       allow create: if member() && request.resource.data.by == request.auth.uid

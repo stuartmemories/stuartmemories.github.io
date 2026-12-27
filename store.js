@@ -22,6 +22,7 @@ window.makeStore = async function (cfg) {
     let stays = [St('k1', 'Player A', -1, 2, 'stay', 'Ice fishing'), St('k2', 'Player B and kids', 1, 5, 'stay', ''), St('k3', 'Dock weekend', 14, 16, 'work', 'Dock repairs and firewood')];
     const [pa, pw, pd] = window.Games ? Games.periods() : ['all', 'w', 'd'], Sc = (game, by, period, score, ago, x) => ({ id: game + '_' + by + '_' + period, game, period, score, plays: 3, by, byName: by === 'me' ? 'You' : by, at: now - ago * day, ...x });
     let scores = [Sc('tackle', 'Player A', pa, 4210, .1, { beat: 'You', beatId: 'me', beatAt: now - .1 * day }), Sc('tackle', 'me', pa, 3980, 2), Sc('tackle', 'Player C', pa, 1500, 5), Sc('tackle', 'Player A', pw, 4210, .1), Sc('firefly', 'Player B', pa, 760, 1, { beat: 'Player C', beatId: 'x', beatAt: now - day }), Sc('firefly', 'Player B', pd, 420, 0), Sc('firefly', 'Player C', pa, 655, 3)];
+    let snaps = [];
     let mades = [{ id: 'd1', recipe: 'rcookie', text: 'Made a double batch. Told everyone it was a single.', thumb: D.b, pic: 'b', by: 'b', byName: 'Player B', at: now - .5 * day }];
     let cards = [
       { id: 'rcookie', title: 'Sample chocolate chip cookies', cook: 'Player A', cat: 'Desserts', makes: '24 cookies', time: '30 minutes', stamps: ['Lick the spoon', 'Family favorite'], items: '2 1/4 cups flour\n1 tsp baking soda\n1/2 tsp salt\n1 cup butter, softened\n3/4 cup sugar\n3/4 cup brown sugar\n2 eggs\n1 Tbsp vanilla\n2 cups chocolate chips', steps: '🔥 Heat the oven to 375°F.\nStir the flour, baking soda and salt together in a bowl.\nBeat the butter, both sugars and vanilla until fluffy. Beat in the eggs one at a time.\nMix in the flour, a little at a time, then the chocolate chips.\n⏲️ Bake spoonfuls for 9 to 11 minutes. Cool on a rack, if they last that long.', note: 'Chill the dough for 1/2 hour if they spread too much.', thumb: D.b, pic: 'b', hearts: { a: 'Player A', b: 'Player B' }, by: 'a', byName: 'Player A', at: now - day },
@@ -58,6 +59,7 @@ window.makeStore = async function (cfg) {
       async addMade(x, blob) { let pic = ''; if (blob) { pic = 'm' + Date.now(); full[pic] = toUrl(blob) } mades.push({ ...x, pic, id: 'd' + Date.now(), by: me.id, byName: me.name, at: Date.now() }) },
       async removeMade(m) { mades = mades.filter(x => x.id !== m.id) },
       async getList() { try { return JSON.parse(sessionStorage.getItem('demo-list')) } catch (e) { return null } }, async putList(s) { sessionStorage.setItem('demo-list', JSON.stringify(s)) },
+      async ranks(n) { return snaps.slice(0, n) }, async putRanks(id, d) { snaps = [{ id, ...d }, ...snaps.filter(s => s.id !== id)] },
       async tables() { return Object.values(tabs) }, async table(id) { return tabs[id] || null },
       async createTable(t) { const id = 't' + Date.now(); tabs[id] = { ...t, id, by: me.id, byName: me.name, at: Date.now() }; return id },
       watchTable(id, cb) { seats[id] = cb; if (tabs[id]) cb(tabs[id]); return () => { delete seats[id] } },
@@ -142,6 +144,8 @@ window.makeStore = async function (cfg) {
     async removeMade(m) { await F.deleteDoc(ref('made', m.id)); if (m.pic) sweep([m.pic]) },
     // each person's own shopping list
     async getList() { const d = await F.getDoc(ref('lists', me.id)); return d.exists() ? d.data() : null }, putList: s => F.setDoc(ref('lists', me.id), s),
+    // one copy of the power rankings per day, so the page can show who moved. Anyone's visit refreshes today's
+    async ranks(n) { return rows(await F.getDocs(F.query(col('ranks'), F.orderBy('at', 'desc'), F.limit(n)))) }, putRanks: (id, d) => F.setDoc(ref('ranks', id), d),
     // the one solo puzzle this person has not finished. state is '' when there is none
     async getSave() { const d = await F.getDoc(ref('saves', me.id)); return d.exists() ? d.data() : null },
     putSave: s => F.setDoc(ref('saves', me.id), s),
