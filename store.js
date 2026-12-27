@@ -19,7 +19,7 @@ window.makeStore = async function (cfg) {
     const St = (id, who, a, b, kind, note) => ({ id, who, from: iso(a), to: iso(b), kind, note, by: id, byName: who, at: now });
     const Dt = (id, name, n, year, kind) => { const d = new Date(now + n * day); return { id, name, month: d.getMonth() + 1, day: d.getDate(), year, kind, by: id, byName: 'Sample', at: now } };
     let dates = [Dt('e1', 'Player A', 0, 1961, 'birthday'), Dt('e2', 'Player C', 9, 0, 'birthday'), Dt('e3', 'Player B and Pat', 22, 2001, 'anniversary'), Dt('e4', 'Player B', 160, 1984, 'birthday'), Dt('e5', 'Sam', -3, 2015, 'birthday')];
-    let stays = [St('k1', 'Player A', -1, 2, 'stay', 'Ice fishing'), St('k2', 'Player B and kids', 1, 5, 'stay', ''), St('k3', 'Everyone', 14, 16, 'work', 'Dock repairs and firewood')];
+    let stays = [St('k1', 'Player A', -1, 2, 'stay', 'Ice fishing'), St('k2', 'Player B and kids', 1, 5, 'stay', ''), St('k3', 'Dock weekend', 14, 16, 'work', 'Dock repairs and firewood')];
     const [pa, pw, pd] = window.Games ? Games.periods() : ['all', 'w', 'd'], Sc = (game, by, period, score, ago, x) => ({ id: game + '_' + by + '_' + period, game, period, score, plays: 3, by, byName: by === 'me' ? 'You' : by, at: now - ago * day, ...x });
     let scores = [Sc('tackle', 'Player A', pa, 4210, .1, { beat: 'You', beatId: 'me', beatAt: now - .1 * day }), Sc('tackle', 'me', pa, 3980, 2), Sc('tackle', 'Player C', pa, 1500, 5), Sc('tackle', 'Player A', pw, 4210, .1), Sc('firefly', 'Player B', pa, 760, 1, { beat: 'Player C', beatId: 'x', beatAt: now - day }), Sc('firefly', 'Player B', pd, 420, 0), Sc('firefly', 'Player C', pa, 655, 3)];
     let mades = [{ id: 'd1', recipe: 'rcookie', text: 'Made a double batch. Told everyone it was a single.', thumb: D.b, pic: 'b', by: 'b', byName: 'Player B', at: now - .5 * day }];
@@ -149,7 +149,7 @@ window.makeStore = async function (cfg) {
     async dates() { return rows(await F.getDocs(F.query(col('dates'), F.limit(500)))) },
     saveDate: (id, x) => id ? F.updateDoc(ref('dates', id), x) : F.addDoc(col('dates'), { ...x, by: me.id, byName: me.name, at: Date.now() }),
     removeDate: id => F.deleteDoc(ref('dates', id)),
-    // the lake place schedule: the database only answers people in the Owners group
+    // the Fedahage schedule: the database only answers people in the Owners group
     async stays() { return rows(await F.getDocs(F.query(col('stays'), F.orderBy('from', 'desc'), F.limit(500)))) },
     saveStay: (id, x) => id ? F.updateDoc(ref('stays', id), x) : F.addDoc(col('stays'), { ...x, by: me.id, byName: me.name, at: Date.now() }),
     removeStay: id => F.deleteDoc(ref('stays', id)),
