@@ -62,7 +62,7 @@ window.Lake = (() => {
       const days = Array.from({ length: 7 }, (_, i) => plus(d, i)), last = days[6];
       html += `<div class="week"><div class="days">${days.map(x => `<button type="button" data-day="${x}" class="${x.slice(0, 7) !== month ? 'off ' : ''}${x === t ? 'now' : ''}" aria-label="Add to the schedule from ${nice(x, 1)}"><b>${+x.slice(8)}</b></button>`).join('')}</div>${k.stays.filter(s => s.from <= last && s.to >= d).sort(byDate).map(s => {
         const a = s.from < d ? 0 : days.indexOf(s.from), b = s.to > last ? 6 : days.indexOf(s.to);
-        return `<button type="button" data-stay="${k.esc(s.id)}" class="stay ${k.esc(type(s))}${s.from < d ? ' pre' : ''}${s.to > last ? ' post' : ''}" style="grid-column:${a + 1}/span ${b - a + 1}" title="${k.esc(label(s))}, ${span(s)}">${k.esc(label(s))}</button>` }).join('')}</div>`;
+        return `<button type="button" data-stay="${k.esc(s.id)}" class="stay ${k.esc(type(s))}${s.from < d ? ' pre' : ''}${s.to > last ? ' post' : ''}" style="grid-column:${a + 1}/span ${b - a + 1}" title="${k.esc(label(s))}, ${span(s)}" aria-label="${k.esc(label(s))}, ${span(s)}">${k.esc(plain(type(s)) ? label(s) : s.who)}</button>` }).join('')}</div>`;
       d = plus(d, 7);
     }
     const w = k.$('weeks'); w.innerHTML = html;
