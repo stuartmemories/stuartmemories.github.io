@@ -58,7 +58,7 @@ window.Games = (() => {
   const el = document.getElementById('arcade');
   el.innerHTML = `<header><button class="btn" id="aBack">Back to games</button><b id="aName"></b><div class="tools"><span id="aScore" role="status" aria-live="off">0</span><button class="btn" id="aMute" aria-pressed="true">Sound</button></div></header><main><canvas id="aCv" tabindex="0"></canvas><div class="overlay" id="aCard"></div></main>`;
   const $ = id => document.getElementById(id), cv = $('aCv'), ctx = cv.getContext('2d'), calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let K = null, G = null, run = null, daily = false, day = '', score = 0, on = false, paused = false, parts = [], floats = [], beams = [], says = null, view = { s: 1, x: 0, y: 0, d: 1 }, last = 0, armed = 0, saved = true;
+  let K = null, G = null, run = null, daily = false, day = '', score = 0, on = false, paused = false, parts = [], floats = [], beams = [], says = null, view = { s: 1, x: 0, y: 0, d: 1 }, last = 0, armed = 0, saved = true, mode = '';
   const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0 };
   const seeded = s => { let a = hash(s); return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } };
   const api = seed => ({
@@ -66,6 +66,11 @@ window.Games = (() => {
     burst(x, y, col, n) { if (calm.matches) return; for (let i = 0; i < n && parts.length < 500; i++) { const a = Math.random() * 6.3, v = 40 + Math.random() * 170; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 1.5 + Math.random() * 3.5, t: 0, l: .35 + Math.random() * .4, col }) } },
     float(s, x, y, size, col = '#fff') { floats.push({ s, x: Math.max(40, Math.min(G.W - 40, x)), y, size, col, t: 0 }) }, beam(x, y) { beams.push({ x, y, t: 0 }) }, say(s) { says = { s, t: 0 } }
   });
+  /* Practice: anyone, one round per game per day, saves nothing. Test: the owner and managers, as many as they like, also saves nothing. */
+  const tester = () => K && K.me && (K.me.role === 'owner' || K.me.role === 'admin');
+  const pkey = () => 'stuart-practice-' + (K.me.id || '') + '-' + G.id;
+  const practiced = () => { try { return localStorage.getItem(pkey()) === today() } catch (e) { return false } };
+  const canPractice = () => tester() || !practiced();
   function size() { if (!G || el.hidden) return; const b = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), s = Math.min((b.width - 12) / G.W, (b.height - 12) / G.H, 1.7); cv.width = Math.max(1, b.width * d); cv.height = Math.max(1, b.height * d); view = { s, x: (b.width - G.W * s) / 2, y: (b.height - G.H * s) / 2, d } }
   new ResizeObserver(size).observe(cv);
   function frame(ms) {
@@ -87,15 +92,15 @@ window.Games = (() => {
   const dialog = h => { $('aCard').innerHTML = `<div class="card">${h}</div>`; $('aCard').hidden = false; const b = $('aCard').querySelector('.go'); if (b) b.focus({ preventScroll: true }) };
   const sound = () => { $('aMute').setAttribute('aria-pressed', String(!mute)); $('aMute').textContent = mute ? 'Sound off' : 'Sound on' };
   $('aMute').onclick = () => { mute = !mute; try { localStorage.setItem('stuart-mute', mute ? '1' : '0') } catch (e) {} sound(); wake() };
-  $('aBack').onclick = () => { if (on && daily && !armed) { armed = 1; K.toast('Leaving ends today\'s only try. Tap Back again to leave.'); setTimeout(() => { armed = 0 }, 5000); return } if (on && score > 0) { on = false; save().catch(() => {}) } location.hash = 'games' };
+  $('aBack').onclick = () => { if (on && daily && !armed) { armed = 1; K.toast('Leaving ends today\'s only try. Tap Back again to leave.'); setTimeout(() => { armed = 0 }, 5000); return } if (on && score > 0 && !mode) { on = false; save().catch(() => {}) } on = false; location.hash = 'games' };
 
   function fresh(seed) { parts = []; floats = []; beams = []; says = null; score = 0; paused = false; armed = 0; $('aScore').textContent = '0'; run = G.make(api(seed)) }
-  function start(d) { wake(); daily = d; day = today(); fresh(d ? lv(G).id + day : G.id + Math.random() + Date.now()); $('aName').innerHTML = G.name + (G.levels || d ? `<small>${[G.levels && caps(lv(G).label), d && (G.levels ? 'daily' : 'Daily challenge')].filter(Boolean).join(', ')}</small>` : ''); $('aCard').hidden = true; on = true; saved = false; cv.focus({ preventScroll: true }) }
+  function start(d, m = '') { wake(); mode = m; if (m === 'practice') { try { localStorage.setItem(pkey(), today()) } catch (e) {} } daily = m ? false : d; d = daily; day = today(); fresh(d ? lv(G).id + day : G.id + Math.random() + Date.now()); $('aName').innerHTML = G.name + (G.levels || d || m ? `<small>${[G.levels && caps(lv(G).label), d && (G.levels ? 'daily' : 'Daily challenge'), m && (m === 'test' ? 'Test, does not count' : 'Practice, does not count')].filter(Boolean).join(', ')}</small>` : ''); $('aCard').hidden = true; on = true; saved = false; cv.focus({ preventScroll: true }) }
   function intro(d) {
     const id = lv(G).id, done = mine(K, id, 2), l = table(K, id, d ? 2 : 0); d = d && !done;
-    dialog(`<h2>${G.name}${d ? ': daily challenge' : ''}</h2>${G.levels ? `<h3>${G.levelAsk}</h3>${sizes(G, G.levels.indexOf(lv(G)))}<p>${about(lv(G))}</p>` : ''}<ul class="how">${G.how.map(h => `<li>${h}</li>`).join('')}</ul>${d ? '<p><b>Everyone gets this same game today. You get one try.</b> Your score also counts for this week and all time.</p>' : ''}${l.length ? `<h3>${d ? 'Today so far' : 'Scores to beat'}${G.levels ? ` on ${lv(G).label}` : ''}</h3>${rows(K, l, 5)}` : `<p>${d ? 'Nobody has tried it yet today.' : 'Nobody has a score yet. The top spot is yours for the taking.'}</p>`}<div class="row">${done ? '' : d ? '<button class="btn" id="aAlt">Practice first</button>' : '<button class="btn" id="aAlt">Daily challenge</button>'}<button class="btn go" id="aGo">${d ? 'Start my one try' : 'Play'}</button></div>`);
+    dialog(`<h2>${G.name}${d ? ': daily challenge' : ''}</h2>${G.levels ? `<h3>${G.levelAsk}</h3>${sizes(G, G.levels.indexOf(lv(G)))}<p>${about(lv(G))}</p>` : ''}<ul class="how">${G.how.map(h => `<li>${h}</li>`).join('')}</ul>${d ? '<p><b>Everyone gets this same game today. You get one try.</b> Your score also counts for this week and all time.</p>' : ''}${l.length ? `<h3>${d ? 'Today so far' : 'Scores to beat'}${G.levels ? ` on ${lv(G).label}` : ''}</h3>${rows(K, l, 5)}` : `<p>${d ? 'Nobody has tried it yet today.' : 'Nobody has a score yet. The top spot is yours for the taking.'}</p>`}${d ? '' : tester() ? '<p class="lvl">Test runs as many times as you like and saves nothing.</p>' : canPractice() ? '<p class="lvl">Practice is one free round a day for each game. It saves nothing.</p>' : '<p class="lvl">You used today\'s practice round for this game. Practice is back tomorrow.</p>'}<div class="row">${done ? '' : d ? '<button class="btn" id="aAlt">Regular game instead</button>' : '<button class="btn" id="aAlt">Daily challenge</button>'}${!d && canPractice() ? `<button class="btn" id="aPr">${tester() ? 'Test' : 'Practice'}</button>` : ''}<button class="btn go" id="aGo">${d ? 'Start my one try' : 'Play'}</button></div>`);
     const z = $('aCard').querySelector('.lvls'); if (z) z.onclick = e => { const b = e.target.closest('button'); if (b) { choose(G, +b.dataset.i); intro(d); $('aCard').querySelector(`[data-i="${b.dataset.i}"]`).focus({ preventScroll: true }) } };
-    $('aGo').onclick = () => start(d); if ($('aAlt')) $('aAlt').onclick = () => { if (d) start(false); else intro(true) };
+    $('aGo').onclick = () => start(d); if ($('aPr')) $('aPr').onclick = () => start(false, tester() ? 'test' : 'practice'); if ($('aAlt')) $('aAlt').onclick = () => { if (d) start(false); else intro(true) };
   }
   async function save() {
     const id = lv(G).id, top = table(K, id, 0)[0], [a, w] = periods(), x = { game: id, score, ...(G.help && run && run.helped ? { help: Math.min(99, run.helped()) } : {}), periods: daily ? [a, w, 'd' + day] : [a, w] };
@@ -104,6 +109,10 @@ window.Games = (() => {
   }
   async function finish() {
     if (!on) return; on = false; const game = G, my = run, pts = score, was = daily, size = lv(G), top = table(K, size.id, 0)[0], old = mine(K, size.id, 0);
+    if (mode) { const m = mode; saved = true; sfx('end'); await new Promise(r => setTimeout(r, 650)); if (run !== my || el.hidden) return;
+      const again = m === 'test' ? '<button class="btn" id="aPr">Test again</button>' : '';
+      dialog(`<h2>${num(pts)} points</h2>${game.levels ? `<p class="lvl">${about(size)}. ${m === 'test' ? 'Test' : 'Practice'}</p>` : ''}<p class="word">${m === 'test' ? 'Test round. Nothing was saved.' : 'Practice round. This one did not count.'}${top ? ` The record to beat is ${num(top.score)} by ${K.esc(top.byName)}.` : ''}</p>${my.after ? my.after() : ''}<div class="row"><a class="btn" href="#games">All games</a>${again}<button class="btn go" id="aGo">Play for real</button></div>`);
+      $('aGo').onclick = () => start(false); if ($('aPr')) $('aPr').onclick = () => start(false, 'test'); return }
     const word = !pts ? 'We will not tell anyone.' : !top ? 'The first high score is yours!' : pts > top.score ? (top.by === K.me.id ? `You beat your own family record of ${num(top.score)}!` : `You took the top spot from ${K.esc(top.byName)}!`) : !old || pts > old.score ? `Your best yet! ${num(top.score - pts + 1)} more to catch ${K.esc(top.byName)}.` : `Your best is ${num(old.score)}. ${top.by === K.me.id ? 'You still hold the top spot.' : `${K.esc(top.byName)} leads with ${num(top.score)}.`}`;
     const won = pts > 0 && (!top || pts > top.score); sfx(won ? 'win' : 'end'); if (won) for (let i = 0; i < 6; i++) api('').burst(G.W * Math.random(), G.H * .3 * Math.random() + 60, ['#f3c65f', '#ffffff', '#e2452e'][i % 3], 26);
     await new Promise(r => setTimeout(r, 650)); if (run !== my || el.hidden && !pts) return;
@@ -116,8 +125,8 @@ window.Games = (() => {
   async function play(k, h) {
     const [, id, d, at] = h.split('-'), g = find(id); if (!g) { location.hash = 'games'; return } if (d === 'size' && g.levels && g.levels[at]) choose(g, +at);
     if (g.load) { try { k.toast('Opening the game…'); await g.load(); document.getElementById('toast').hidden = true } catch (e) { console.error(e); k.toast('The game could not load. Check your connection.'); if (location.hash.slice(1) === h) location.hash = 'games'; return } if (location.hash.slice(1) !== h) return }
-    K = k; G = g; on = false; daily = false; el.style.background = `linear-gradient(${g.bg[0]},${g.bg[1]})`; el.hidden = false; k.$('site').hidden = true; $('aName').textContent = g.name; sound(); size(); fresh('look'); if (g.id === 'tackle') for (let i = 0; i < 90; i++) run.update(1 / 60); parts = []; floats = []; score = 0; $('aScore').textContent = '0'; last = 0; requestAnimationFrame(frame); intro(d === 'daily') }
+    K = k; G = g; on = false; daily = false; mode = ''; el.style.background = `linear-gradient(${g.bg[0]},${g.bg[1]})`; el.hidden = false; k.$('site').hidden = true; $('aName').textContent = g.name; sound(); size(); fresh('look'); if (g.id === 'tackle') for (let i = 0; i < 90; i++) run.update(1 / 60); parts = []; floats = []; score = 0; $('aScore').textContent = '0'; last = 0; requestAnimationFrame(frame); intro(d === 'daily') }
   function close() { if (el.hidden) return; on = false; run = null; el.hidden = true; $('aCard').hidden = true; document.getElementById('site').hidden = false }
-  if (window.STUART_TESTING) window.GX = { score: n => api('').add(n), finish, state: () => ({ on, paused, score, daily }), tick: n => { for (let i = 0; i < n && run && on; i++) run.update(1 / 60) } };
-  return { card, page, play, close, periods, busy: () => on && score > 0 };
+  if (window.STUART_TESTING) window.GX = { score: n => api('').add(n), finish, state: () => ({ on, paused, score, daily, mode }), tick: n => { for (let i = 0; i < n && run && on; i++) run.update(1 / 60) } };
+  return { card, page, play, close, periods, busy: () => on && score > 0 && !mode };
 })();
