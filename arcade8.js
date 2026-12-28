@@ -70,8 +70,8 @@
   const derby = {
     id: 'derby', name: 'Home Run Derby', blurb: 'Tap to swing. Time it right and send it over the fence, or all the way into the lake.', W: 400, H: 600, bg: ['#5aa6e0', '#3e8f3e'],
     levels: [
-      { id: 'derbyeasy', label: 'easy', s: 'Easy', more: 'slow fastballs right down the middle', T: .95, win: .14, mix: [1, 0, 0], balls: 0 },
-      { id: 'derby', label: 'medium', s: 'Medium', more: 'faster pitches, some changeups, and a few balls to lay off', T: .78, win: .11, mix: [.75, .25, 0], balls: .15 },
+      { id: 'derbyeasy', label: 'easy', s: 'Easy', more: 'slow fastballs right down the middle', T: .95, win: .22, pw: .5, mix: [1, 0, 0], balls: 0 },
+      { id: 'derby', label: 'medium', s: 'Medium', more: 'faster pitches, some changeups, and a few balls to lay off', T: .78, win: .13, pw: .55, mix: [.75, .25, 0], balls: .15 },
       { id: 'derbyhard', label: 'hard', s: 'Hard', more: 'heat, changeups and curveballs, and more balls to lay off', T: .64, win: .09, mix: [.55, .2, .25], balls: .25 }],
     start: 1, levelAsk: 'How hard?',
     how: ['Tap (or press the space bar) to swing as the ball reaches the plate. Dead on goes to center; early pulls it to left, late pushes it to right.', 'Any swing that is not a home run is an out, and so is a strike you watch go by. Lay off pitches outside the box: those are balls and cost nothing.', 'Every home run scores its distance in feet. Land one in the lake for a 100-point splash bonus. Three in a row and you are on fire: +50 each. Ten outs ends it.'],
@@ -91,7 +91,7 @@
         const e = t - pitch.T; // seconds early (minus) or late (plus)
         if (Math.abs(e) > L.win) { pitch.missed = true; return } // the ball goes by; judged when it reaches the mitt
         let q = 1 - Math.abs(e) / L.win; if (pitch.ball) q *= .35;
-        const a = clamp(e / L.win, -1.3, 1.3) * Math.PI / 4 * 1.12 + (rng() - .5) * .08, dist = Math.round(205 + 265 * q ** .6 + (rng() - .5) * 26), foul = Math.abs(a) > Math.PI / 4;
+        const a = clamp(e / L.win, -1.3, 1.3) * Math.PI / 4 * 1.12 + (rng() - .5) * .08, dist = Math.round(205 + 265 * q ** (L.pw || .6) + (rng() - .5) * 26), foul = Math.abs(a) > Math.PI / 4;
         const hr = !foul && dist > fence(a), lift = hr ? 70 + q * 60 : q < .3 ? 6 : 40 + q * 70;
         hit = { a, dist: hr ? dist : foul ? 240 + q * 120 : q < .3 ? 70 + q * 200 : Math.min(dist, fence(a) - 25), lift, hr, foul, q, t: 0, dur: hr ? 2.1 + dist / 900 : 1.5, kind: foul ? 'foul' : hr ? 'hr' : q < .3 ? 'ground' : 'fly' };
         st = 'hit'; t = 0; api.sfx(q > .6 ? 'pop' : 'land'); if (hr) api.burst(ZX + pitch.dx * .3, ZY, '#fff', 10);
