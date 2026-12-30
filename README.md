@@ -15,6 +15,8 @@ Planned, one at a time: albums and stories, games link, house notes, recipes, "d
 
 When a script or stylesheet changes, raise the `?v=` number in `index.html` so everyone gets the new version right away.
 
+`visits/<email>` holds one time per person, their last visit, shown to the owner on the Family list. The rules let nobody else read it.
+
 ## Moving puzzles
 
 Short clips are listed in `clips.js`, with the files in `clips/`. Unlike family photos, these files are public, so only add clips that are already public elsewhere. H.264 MP4, about 10 seconds and under 6 MB works well.

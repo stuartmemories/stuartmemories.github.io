@@ -31,6 +31,14 @@ service cloud.firestore {
       allow delete: if admin() && id != email()
         && (resource.data.role == 'member' || (resource.data.role == 'admin' && owner()));
     }
+    // When each person last opened the site: one time per person, replaced on every visit.
+    // People can only set their own, and only the owner can read them.
+    match /visits/{id} {
+      allow read: if owner();
+      allow create, update: if member() && id == email()
+        && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time;
+      allow delete: if admin();
+    }
     // The names-only copy of the family list that everyone can see.
     match /site/roster {
       allow get: if member();

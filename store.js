@@ -42,6 +42,7 @@ window.makeStore = async function (cfg) {
       async pin(id, on, r) { rooms[r] = rooms[r].map(p => p.id === id ? { ...p, pinned: on ? Date.now() : 0 } : p); tell(r) },
       async removePost(id, r) { rooms[r] = rooms[r].filter(p => p.id !== id && p.parent !== id); tell(r) },
       async members() { return members.slice() },
+      async visit() {}, async visits() { return { [me.email]: now, 'player.a@example.com': now - 3 * day } },
       async dates() { return dates.slice() },
       async saveDate(id, x) { if (id) dates = dates.map(s => s.id === id ? { ...s, ...x } : s); else dates.push({ ...x, id: 'd' + Date.now(), by: me.id, byName: me.name, at: Date.now() }) },
       async removeDate(id) { dates = dates.filter(s => s.id !== id) },
@@ -149,6 +150,9 @@ window.makeStore = async function (cfg) {
     // the one solo puzzle this person has not finished. state is '' when there is none
     async getSave() { const d = await F.getDoc(ref('saves', me.id)); return d.exists() ? d.data() : null },
     putSave: s => F.setDoc(ref('saves', me.id), s),
+    // last visit: one time per person, which only the owner can read back
+    visit: () => F.setDoc(ref('visits', me.email), { at: F.serverTimestamp() }),
+    async visits() { return Object.fromEntries((await F.getDocs(col('visits'))).docs.map(d => [d.id, d.data().at.toMillis()])) },
     async members() { return (await F.getDocs(col('members'))).docs.map(d => ({ email: d.id, ...d.data() })) },
     async dates() { return rows(await F.getDocs(F.query(col('dates'), F.limit(500)))) },
     saveDate: (id, x) => id ? F.updateDoc(ref('dates', id), x) : F.addDoc(col('dates'), { ...x, by: me.id, byName: me.name, at: Date.now() }),
@@ -181,6 +185,6 @@ window.makeStore = async function (cfg) {
     async roster() { const d = await F.getDoc(ref('site', 'roster')); return d.exists() ? d.data().people : [] },
     saveRoster: l => F.setDoc(ref('site', 'roster'), { people: l.map(({ name, role }) => ({ name, role })) }),
     saveMember: m => F.setDoc(ref('members', m.email), { name: m.name, role: m.role, groups: m.groups || [] }),
-    removeMember: e => F.deleteDoc(ref('members', e))
+    async removeMember(e) { await F.deleteDoc(ref('members', e)); F.deleteDoc(ref('visits', e)).catch(x => console.warn(x)) }
   };
 };
